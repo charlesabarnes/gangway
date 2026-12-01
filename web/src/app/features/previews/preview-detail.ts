@@ -262,10 +262,11 @@ import { Skeleton } from '../../ui/skeleton';
                       <span class="w-20" [class.text-danger]="b.state === 'failed'">{{
                         b.state
                       }}</span>
-                      <span class="text-muted">{{ b.service ?? 'all services' }}</span
-                      ><span class="ml-auto text-muted" [title]="b.startedAt">{{
-                        b.startedAt | relativeTime: clock.now()
-                      }}</span>
+                      <span class="text-muted">{{ b.service ?? 'all services' }}</span><span
+                        class="ml-auto text-muted"
+                        [title]="b.startedAt"
+                        >{{ b.startedAt | relativeTime: clock.now() }}</span
+                      >
                     </li>
                   }
                 </ul>

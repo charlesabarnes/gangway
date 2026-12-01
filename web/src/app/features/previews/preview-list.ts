@@ -178,8 +178,7 @@ const SOURCE_KINDS: SourceKind[] = ['pr', 'git', 'image', 'tarball', 'agent', 'm
                       <app-state-badge [state]="p.state" />
                     </td>
                     <td class="max-w-64 truncate py-3 pr-4" [title]="label(p)">
-                      <span class="gw-chip mr-2">{{ p.source.kind }}</span
-                      >{{ label(p) }}
+                      <span class="gw-chip mr-2">{{ p.source.kind }}</span>{{ label(p) }}
                     </td>
                     <td
                       class="py-3 pr-4 whitespace-nowrap text-muted"
