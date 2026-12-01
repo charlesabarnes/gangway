@@ -46,7 +46,7 @@ import { dropProjectNetwork, writeStack } from "./stack-file.ts";
 import { releaseFor } from "./steps.ts";
 import { waitAnswering, waitHealthy } from "./wait.ts";
 import { admitChange, checkStorage } from "../tenancy/limits.ts";
-import { makeAwakeRoom } from "./sleep.ts";
+import { admitStart, makeAwakeRoom } from "./sleep.ts";
 
 export { checkEditPath, type SourceEdits } from "./source-edits.ts";
 export type { RedeployOutcome } from "./rebuild-failure.ts";
@@ -195,6 +195,9 @@ export async function redeploy(ctx: PreviewContext, input: RedeployInput): Promi
   try {
     plan = await planRebuild(ctx, b);
     checkContainerAllowed(input.actor, "the new source", plan.site === null);
+    if (plan.site === null) {
+      admitStart(ctx, preview.orgId);
+    }
     reserve = plan.site === null ? reservedBytes(ctx.limits?.(), plan.planned.model) : 0;
     admitRebuild(ctx, preview, host, reserve);
     previous =

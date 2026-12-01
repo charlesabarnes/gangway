@@ -100,18 +100,41 @@ test("a plan without containers refuses a wake and writes nothing to the log", a
   expect(s.ctx.logs.tail(dawn.id)).toHaveLength(before);
 });
 
-test("a lower awake limit sleeps the previews seen longest ago, but never a busy one", async () => {
+test("a lower awake limit sleeps the previews seen longest ago", async () => {
   const s = setupPreviewContext();
   const old = await s.deployed("old");
-  const busy = await s.deployed("busy");
+  const going = await s.deployed("going");
   const recent = await s.deployed("recent");
-  s.previews.touch(busy.id, s.ctx.now() - 40 * MIN);
+  s.previews.touch(going.id, s.ctx.now() - 40 * MIN);
   s.previews.touch(old.id, s.ctx.now() - 30 * MIN);
   s.previews.touch(recent.id, s.ctx.now() - 5 * MIN);
-  s.ctx.teardowns.add(busy.id);
-  expect(await holdToLimits(s.ctx, old.orgId)).toEqual({ slept: [], failed: [] });
+  s.ctx.table.touch(s.ctx.table.forPreview(recent.id)[0]!.hostname, s.ctx.now());
+  s.ctx.teardowns.add(going.id);
+  const none = { slept: [], failed: [], pending: [] };
+  expect(await holdToLimits(s.ctx, old.orgId)).toEqual(none);
   s.ctx.orgLimits = () => ({ maxAwake: 1 });
-  expect(await holdToLimits(s.ctx, old.orgId)).toEqual({ slept: [old.id], failed: [busy.id] });
+  expect(await holdToLimits(s.ctx, old.orgId)).toEqual({ ...none, slept: [old.id] });
   expect(s.previews.get(recent.id)!.state).toBe("awake");
   expect(s.ctx.logs.tail(old.id).join("\n")).toContain("the org's plan now allows 1 awake");
+});
+
+test("a preview with work in flight is held to the limits once the work ends", async () => {
+  const s = setupPreviewContext();
+  const busy = await s.deployed("busy");
+  let end!: () => void;
+  const done = new Promise<typeof busy>((r) => {
+    end = () => r(busy);
+  });
+  s.ctx.inflight.set(busy.id, { abort: new AbortController(), done });
+  s.ctx.orgLimits = () => ({ containers: false });
+  expect(await holdToLimits(s.ctx, busy.orgId)).toEqual({
+    slept: [],
+    failed: [],
+    pending: [busy.id],
+  });
+  expect(s.previews.get(busy.id)!.state).toBe("awake");
+  s.ctx.inflight.delete(busy.id);
+  end();
+  await Bun.sleep(20);
+  expect(s.previews.get(busy.id)!.state).toBe("asleep");
 });

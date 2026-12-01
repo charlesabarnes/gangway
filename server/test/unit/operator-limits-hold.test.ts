@@ -7,7 +7,7 @@ import { bootWithFakeDaemon, client } from "../helpers/fake-daemon.ts";
 import { freePort } from "../helpers/free-port.ts";
 
 type Call = (path: string, init?: RequestInit) => Promise<Response>;
-type Held = { slept: string[]; failed: string[] };
+type Held = { slept: string[]; failed: string[]; pending: string[] };
 
 const send = (method: string, body?: unknown): RequestInit => ({
   method,
