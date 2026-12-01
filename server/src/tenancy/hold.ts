@@ -29,8 +29,15 @@ function overLimits(ctx: PreviewContext, orgId: string): { over: Preview[]; why:
   };
 }
 
+const watched = new WeakSet<Promise<Preview>>();
+
 async function afterWork(ctx: PreviewContext, orgId: string, previewId: string): Promise<void> {
-  await ctx.inflight.get(previewId)?.done.catch(() => undefined);
+  const work = ctx.inflight.get(previewId)?.done;
+  if (!work || watched.has(work)) {
+    return;
+  }
+  watched.add(work);
+  await work.catch(() => undefined);
   await sleep(0);
   await holdToLimits(ctx, orgId).catch((err: unknown) => {
     ctx.logger.warn("could not hold an org to its limits", { orgId, err: errorMessage(err) });

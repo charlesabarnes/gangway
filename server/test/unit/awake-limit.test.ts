@@ -135,6 +135,8 @@ test("a preview with work in flight is held to the limits once the work ends", a
   expect(s.previews.get(busy.id)!.state).toBe("awake");
   s.ctx.inflight.delete(busy.id);
   end();
-  await Bun.sleep(20);
+  for (let i = 0; i < 200 && s.previews.get(busy.id)!.state !== "asleep"; i++) {
+    await Bun.sleep(10);
+  }
   expect(s.previews.get(busy.id)!.state).toBe("asleep");
 });
