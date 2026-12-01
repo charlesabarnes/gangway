@@ -20,8 +20,7 @@ const KEY = 'updates.check';
         <h2 class="gw-h2">Updates</h2>
         <p class="gw-section-note">
           This server runs gangway
-          <code class="font-mono" data-testid="version">{{ status()?.current ?? '…' }}</code
-          >.
+          <code class="font-mono" data-testid="version">{{ status()?.current ?? '…' }}</code>.
         </p>
       </div>
       @if (status(); as s) {

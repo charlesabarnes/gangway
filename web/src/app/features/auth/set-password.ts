@@ -27,8 +27,8 @@ type Link = { email: string; purpose: 'invite' | 'reset' };
             Choose a password for <span class="font-mono">{{ l.email }}</span> to finish setting up
             your account.
           } @else {
-            For <span class="font-mono">{{ l.email }}</span
-            >. Choosing one logs you out everywhere else.
+            For <span class="font-mono">{{ l.email }}</span>. Choosing one logs you out everywhere
+            else.
           }
         }
       </span>
