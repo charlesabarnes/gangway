@@ -21,7 +21,6 @@ export function idleWindowMs(idle: string): number {
   return ms;
 }
 
-/** Changes when a preview sleeps for want of requests; "never" keeps it awake. */
 export function setPreviewIdle(
   ctx: Pick<PreviewContext, "previews" | "audit" | "blocks">,
   actor: Actor,

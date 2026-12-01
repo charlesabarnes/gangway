@@ -26,7 +26,6 @@ export function idleText(ms: number): string {
   return `${n} ${name}${n === 1 ? '' : 's'}`;
 }
 
-/** When an app sleeps for want of requests, with a link that opens to change it. */
 @Component({
   selector: 'app-idle-window',
   imports: [ChoiceLink],
