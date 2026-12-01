@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Waker, sleepPreview } from "../../src/previews/sleep.ts";
+import { holdToLimits } from "../../src/tenancy/hold.ts";
 import { setupPreviewContext } from "../helpers/preview-context.ts";
 import { silentLogger } from "../helpers/logger.ts";
 
@@ -86,4 +87,31 @@ describe("awake limit", () => {
     await expect(new Waker(s.ctx, quiet).wake(dawn.id)).rejects.toThrow();
     expect(s.ctx.inflight.has(dawn.id)).toBe(false);
   });
+});
+
+test("a plan without containers refuses a wake and writes nothing to the log", async () => {
+  const s = setupPreviewContext();
+  const dawn = await s.deployed("dawn");
+  await sleepPreview(s.ctx, dawn.id, "idle");
+  const before = s.ctx.logs.tail(dawn.id).length;
+  s.ctx.orgLimits = () => ({ containers: false });
+  await expect(new Waker(s.ctx, quiet).wake(dawn.id)).rejects.toThrow("not containers");
+  expect(s.previews.get(dawn.id)!.state).toBe("asleep");
+  expect(s.ctx.logs.tail(dawn.id)).toHaveLength(before);
+});
+
+test("a lower awake limit sleeps the previews seen longest ago, but never a busy one", async () => {
+  const s = setupPreviewContext();
+  const old = await s.deployed("old");
+  const busy = await s.deployed("busy");
+  const recent = await s.deployed("recent");
+  s.previews.touch(busy.id, s.ctx.now() - 40 * MIN);
+  s.previews.touch(old.id, s.ctx.now() - 30 * MIN);
+  s.previews.touch(recent.id, s.ctx.now() - 5 * MIN);
+  s.ctx.teardowns.add(busy.id);
+  expect(await holdToLimits(s.ctx, old.orgId)).toEqual({ slept: [], failed: [] });
+  s.ctx.orgLimits = () => ({ maxAwake: 1 });
+  expect(await holdToLimits(s.ctx, old.orgId)).toEqual({ slept: [old.id], failed: [busy.id] });
+  expect(s.previews.get(recent.id)!.state).toBe("awake");
+  expect(s.ctx.logs.tail(old.id).join("\n")).toContain("the org's plan now allows 1 awake");
 });

@@ -9,6 +9,7 @@ import { actorId } from "../../auth/actor.ts";
 import type { UserIdentitiesRepo } from "../../db/repos/user-identities.ts";
 import type { UsersRepo } from "../../db/repos/users.ts";
 import { badRequest, notFound } from "../../errors.ts";
+import { holdToLimits } from "../../tenancy/hold.ts";
 import { createOrg, type OrgDeps } from "../../tenancy/orgs.ts";
 import {
   liftTakedown,
@@ -70,7 +71,7 @@ export function operatorRoutes(api: Hono<AppEnv>, d: OperatorDeps): void {
     d.orgs.setLimits(org.id, label, req.limits, actorId(actor));
     const after = d.orgs.limitsOf(org.id) ?? null;
     d.audit.record(actor, "org.limits", org.id, { old: before, new: after });
-    return c.json({ org, limits: after });
+    return c.json({ org, limits: after, ...(await holdToLimits(d.ctx, org.id)) });
   });
 
   // Who a provider's subject is here and the orgs they are in: how billing finds the org to charge.

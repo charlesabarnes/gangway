@@ -9,6 +9,8 @@ export type LimitsContext = {
   blocks?: Blocks | undefined;
 };
 
+export const NO_CONTAINERS = "this org's plan serves static sites and artifacts, not containers";
+
 const live = (p: Preview) => !["failed", "destroying", "destroyed"].includes(p.state);
 const mb = (bytes: number) => `${Math.ceil(bytes / 1_000_000)} MB`;
 
@@ -30,7 +32,7 @@ export function admitDeploy(
     return;
   }
   if (!o.site && l.containers === false) {
-    throw forbidden("this org's plan serves static sites and artifacts, not containers");
+    throw forbidden(NO_CONTAINERS);
   }
   const mine = ctx.previews.list().filter((p) => p.orgId === orgId && live(p));
   const max = o.site ? l.maxSites : l.maxActive;

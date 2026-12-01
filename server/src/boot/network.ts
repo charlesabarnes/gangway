@@ -5,7 +5,8 @@ import type { Logger } from "../logger.ts";
 import { hostKind, type DispatchDeps, type Surface } from "../net/dispatch.ts";
 import { tlsAsk, type TlsAsk } from "../net/tls-ask.ts";
 import { RequestRates } from "../net/rates.ts";
-import { failedPage, wakingPage } from "../net/error-pages.ts";
+import { AppError } from "../errors.ts";
+import { failedPage, pausedPage, wakingPage } from "../net/error-pages.ts";
 import { DEFAULT_LIMITS } from "../net/limits.ts";
 import { controlAllowRisk, controlGate } from "../net/control-allow.ts";
 import { clientIpOf, startListener, type RunningListener } from "../net/listener.ts";
@@ -219,12 +220,15 @@ function waker({ ctx, config, logger }: NetworkDeps): NonNullable<DispatchDeps["
   return async (entry) => {
     const woke = await Promise.race([
       w.wake(entry.previewId).then(
-        () => true,
-        () => false,
+        () => "awake" as const,
+        (e: unknown) => (e instanceof AppError && e.code === "forbidden" ? "refused" : "waking"),
       ),
-      sleep(config.wakeWaitMs).then(() => false),
+      sleep(config.wakeWaitMs).then(() => "waking" as const),
     ]);
-    return woke ? null : wakingPage(entry.hostname);
+    if (woke === "awake") {
+      return null;
+    }
+    return woke === "refused" ? pausedPage(entry.hostname) : wakingPage(entry.hostname);
   };
 }
 
