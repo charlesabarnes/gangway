@@ -71,6 +71,19 @@ ${host(hostname)}
   });
 }
 
+export function pausedPage(hostname: string): Response {
+  return page({
+    hostname,
+    status: 403,
+    title: `Paused ${hostname}`,
+    heading: "Paused",
+    label: "Paused",
+    body: `<h1>This preview is paused</h1>
+${host(hostname)}
+<p>It is asleep, and its org's plan does not run apps. Its owner can wake it by changing the plan.</p>`,
+  });
+}
+
 export function failedPage(hostname: string, logLines: string[] = [], logUrl?: string): Response {
   const tail = logLines.slice(-50);
   const pre = tail.length ? `<pre>${escapeHtml(tail.join("\n"))}</pre>` : "";

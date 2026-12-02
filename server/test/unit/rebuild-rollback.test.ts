@@ -66,6 +66,19 @@ describe("a rebuild that fails rolls back", () => {
     expect(log).toContain("rolled back to the previous version; it is serving again");
   });
 
+  test("a plan without containers refuses a rebuild before anything is built", async () => {
+    const s = setupRuntimes();
+    const { p, ref } = await serving(s);
+    const builds = s.fake.builds;
+    s.ctx.orgLimits = () => ({ containers: false });
+
+    await expect(edit(s, p.id, { "index.ts": "v2" })).rejects.toThrow("not containers");
+
+    expect(s.fake.builds).toBe(builds);
+    expect(s.fake.containers).toEqual([{ ref, id: OLD }]);
+    expect(s.ctx.inflight.has(p.id)).toBe(false);
+  });
+
   test("a draft that cannot be kept still rolls back and drops :prev", async () => {
     const s = setupRuntimes();
     const { p, ref } = await serving(s);

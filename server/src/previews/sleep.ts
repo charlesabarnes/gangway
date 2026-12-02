@@ -7,6 +7,7 @@ import { AppError, errorMessage, forbidden } from "../errors.ts";
 import { type Logger, redactString } from "../logger.ts";
 import { idleMs } from "../util/duration.ts";
 import { SingleFlight } from "../util/async.ts";
+import { NO_CONTAINERS } from "../tenancy/limits.ts";
 import { withOrg } from "../tenancy/scope.ts";
 import type { LifecycleContext, PreviewContext } from "./context.ts";
 import { StepFailed } from "./steps.ts";
@@ -68,11 +69,18 @@ const nameOf = (p: Preview) => p.title ?? p.project;
 
 export type AwakeContext = LifecycleContext & Pick<PreviewContext, "orgLimits" | "blocks">;
 
-/** Sleeps the org's least recently seen previews to keep `maxAwake`; refuses only a suspended org. */
-export async function makeAwakeRoom(ctx: AwakeContext, preview: Preview): Promise<string[]> {
-  if (ctx.blocks?.suspended(preview.orgId)) {
+export function admitStart(ctx: Pick<AwakeContext, "orgLimits" | "blocks">, orgId: string): void {
+  if (ctx.blocks?.suspended(orgId)) {
     throw forbidden("this org is suspended: its previews cannot start");
   }
+  if (ctx.orgLimits?.(orgId)?.containers === false) {
+    throw forbidden(NO_CONTAINERS);
+  }
+}
+
+/** Sleeps the org's least recently seen previews to keep `maxAwake`; a full org is never refused. */
+export async function makeAwakeRoom(ctx: AwakeContext, preview: Preview): Promise<string[]> {
+  admitStart(ctx, preview.orgId);
   const max = ctx.orgLimits?.(preview.orgId)?.maxAwake;
   if (max === undefined) {
     return [];
@@ -200,6 +208,7 @@ export class Waker {
     if (preview.state !== "asleep") {
       throw new AppError("conflict", `preview ${previewId} is ${preview.state}, not asleep`);
     }
+    admitStart(ctx, preview.orgId);
     const host = ctx.hosts.get(preview.hostId);
     if (!host) {
       throw new AppError("conflict", `host ${preview.hostId} is gone`);
