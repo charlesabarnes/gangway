@@ -10,7 +10,7 @@ import { can, credentialPermissions, type Actor, type TokenVerifier } from "../a
 import { grantedTargets } from "../auth/secret-access.ts";
 import type { RolePermissions } from "../auth/roles.ts";
 import type { OAuthGrantsRepo } from "../db/repos/oauth-grants.ts";
-import { forbidden, notFound, unprocessable } from "../errors.ts";
+import { conflict, forbidden, notFound, unprocessable } from "../errors.ts";
 import { checkAuthorizeRequest, singleParams } from "./authorize-request.ts";
 import { OAUTH_SCOPES, offeredScopes, type OAuthScope } from "./scopes.ts";
 import {
@@ -297,8 +297,8 @@ export class OAuthServer {
     }
     const secretTargets = grantedTargets(actor, chosen as OAuthScope[], answer.secretTargets);
     this.#pending.delete(id);
-    if (p.registered) {
-      this.#d.registry?.approved(p.clientId);
+    if (p.registered && this.#d.registry?.approved(p.clientId) === false) {
+      throw conflict("this client's registration has expired; connect it again");
     }
 
     const code = randomBytes(32).toString("base64url");

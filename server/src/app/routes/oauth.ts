@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import { z } from "zod";
 import { SecretTargetsSchema } from "@gangway/shared/api";
+import { sourceKey } from "../../auth/limiter.ts";
 import { notFound } from "../../errors.ts";
 import { RegistrationError } from "../../oauth/client-registration.ts";
 import { OAuthError, type OAuthServer } from "../../oauth/server.ts";
@@ -73,7 +74,7 @@ function registerRoute(
     }
     const fail = (code: string, description: string, status = 400) =>
       c.json({ error: code, error_description: description }, status as 400, NO_STORE);
-    if (!registrations.take(c.env.clientIp)) {
+    if (!registrations.take(sourceKey(c.env.clientIp))) {
       return c.json(
         { error: "slow_down", error_description: "too many registrations; wait a minute" },
         429,
@@ -120,7 +121,7 @@ export function oauthRootRoutes(app: Hono<AppEnv>, d: OAuthRouteDeps): void {
     if (!on(c.env.surface)) {
       return problemResponse(c, notFound(`no such resource: ${c.req.path}`));
     }
-    if (!authorizations.take(c.env.clientIp)) {
+    if (!authorizations.take(sourceKey(c.env.clientIp))) {
       return errorPage("Too many authorization requests from this address. Wait a minute.");
     }
     const out = await d.oauth.authorize(new URLSearchParams(new URL(c.req.url).search));
@@ -143,7 +144,7 @@ export function oauthRootRoutes(app: Hono<AppEnv>, d: OAuthRouteDeps): void {
     }
     const fail = (code: string, description: string, status = 400) =>
       c.json({ error: code, error_description: description }, status as 400, NO_STORE);
-    if (!budget.take(c.env.clientIp)) {
+    if (!budget.take(sourceKey(c.env.clientIp))) {
       return c.json(
         { error: "slow_down", error_description: "too many token requests; wait a minute" },
         429,
