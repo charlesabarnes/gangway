@@ -75,7 +75,7 @@ export const SwitchOrgSchema = z.strictObject({ orgId: z.string().min(1).max(64)
 export type OrgMember = {
   id: string;
   email: string;
-  role: { id: string; name: string };
+  role: { id: string; name: string; kind: string | null };
   disabled: boolean;
   invited: boolean;
   joinedAt: number;
@@ -86,13 +86,17 @@ export type OrgOverview = {
   org: Pick<Org, "id" | "slug" | "name" | "home" | "state">;
   planLabel: string | null;
   limits: OrgLimits | null;
-  usage: {
-    sites: number;
-    apps: number;
-    awake: number;
-    storageBytes: number;
-    members: number;
-    buildMinutes: number;
-  };
+  usage: OrgUsage;
   billingUrl: string | null;
 };
+
+export type OrgUsage = {
+  sites: number;
+  apps: number;
+  awake: number;
+  storageBytes: number;
+  members: number;
+  buildMinutes: number;
+};
+
+export type OperatorMember = OrgMember & { identities: { issuer: string; subject: string }[] };

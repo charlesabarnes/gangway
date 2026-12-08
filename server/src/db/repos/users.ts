@@ -39,6 +39,7 @@ type MemberRow = {
   invited: number;
   role_id: string;
   role_name: string | null;
+  role_kind: string | null;
   created_at: number;
 };
 
@@ -156,7 +157,8 @@ export class UsersRepo {
   membersOf(orgId: string): OrgMember[] {
     return (
       this.#db.query(
-        `SELECT u.id, u.email, u.disabled, u.invited, m.role_id, r.name AS role_name, m.created_at
+        `SELECT u.id, u.email, u.disabled, u.invited, m.role_id, r.name AS role_name,
+                r.kind AS role_kind, m.created_at
            FROM memberships m JOIN users u ON u.id = m.user_id
            LEFT JOIN roles r ON r.id = m.role_id
           WHERE m.org_id = $orgId ORDER BY m.created_at, u.id`,
@@ -165,7 +167,7 @@ export class UsersRepo {
     ).map((r) => ({
       id: r.id,
       email: r.email,
-      role: { id: r.role_id, name: r.role_name ?? r.role_id },
+      role: { id: r.role_id, name: r.role_name ?? r.role_id, kind: r.role_kind },
       disabled: r.disabled === 1,
       invited: r.invited === 1,
       joinedAt: r.created_at,

@@ -28,6 +28,21 @@ export class UserIdentitiesRepo {
     );
   }
 
+  /** Every member of the org's identities, keyed by user. */
+  inOrg(orgId: string): Map<string, { issuer: string; subject: string }[]> {
+    const rows = this.#db.query(
+      `SELECT i.user_id, i.issuer, i.subject FROM user_identities i
+         JOIN memberships m ON m.user_id = i.user_id
+        WHERE m.org_id = $orgId ORDER BY i.created_at, i.issuer, i.subject`,
+      { orgId },
+    ) as { user_id: string; issuer: string; subject: string }[];
+    const out = new Map<string, { issuer: string; subject: string }[]>();
+    for (const r of rows) {
+      out.set(r.user_id, [...(out.get(r.user_id) ?? []), { issuer: r.issuer, subject: r.subject }]);
+    }
+    return out;
+  }
+
   link(issuer: string, subject: string, userId: string): void {
     const now = this.#now();
     this.#db.run(

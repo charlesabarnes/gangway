@@ -144,6 +144,18 @@ test("a taken-down preview is destroyed and its hostname answers 410 until lifte
   ).toBe(404);
 });
 
+test("the operator reads the usage of the org it names, not of its own", async () => {
+  const { home, other, otherId } = await twoOrgs();
+  await deploy(other, "site");
+  type Seen = { usage: { sites: number; apps: number } };
+  const theirs = (await (await home(`/v1/operator/orgs/${otherId}`)).json()) as Seen;
+  expect(theirs.usage.sites + theirs.usage.apps).toBe(1);
+  const own = (await (await other("/v1/org")).json()) as Seen;
+  expect(theirs.usage).toEqual(own.usage);
+  const mine = (await (await home("/v1/org")).json()) as Seen;
+  expect(mine.usage.sites + mine.usage.apps).toBe(0);
+});
+
 test("changedSince lists the orgs whose people or state changed, with how many people", async () => {
   const { home, otherId, dir } = await twoOrgs();
   type Seats = { orgs: { id: string; members: number }[] };
