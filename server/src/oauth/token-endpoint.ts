@@ -137,7 +137,9 @@ export class TokenEndpoint {
 
   forgetFor(userId: string, orgId?: string): void {
     for (const [k, c] of this.#codes) {
-      if (c.userId === userId && (orgId === undefined || c.actor.orgId === orgId)) {
+      // A used code stays, so replaying it still revokes the grant it made.
+      const theirs = orgId === undefined || (c.actor.orgId === orgId && !c.used);
+      if (c.userId === userId && theirs) {
         this.#codes.delete(k);
       }
     }
