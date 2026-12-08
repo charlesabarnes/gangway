@@ -6,7 +6,13 @@ import {
   type SecretTargets,
 } from "@gangway/shared/permissions";
 import type { AuditSink } from "../audit/audit.ts";
-import { can, credentialPermissions, type Actor, type TokenVerifier } from "../auth/actor.ts";
+import {
+  beyond,
+  can,
+  credentialPermissions,
+  type Actor,
+  type TokenVerifier,
+} from "../auth/actor.ts";
 import { grantedTargets } from "../auth/secret-access.ts";
 import type { RolePermissions } from "../auth/roles.ts";
 import type { OAuthGrantsRepo } from "../db/repos/oauth-grants.ts";
@@ -218,7 +224,7 @@ export class OAuthServer {
   }
 
   #grantable(actor: Actor, requested: readonly OAuthScope[]): OAuthScope[] {
-    return offeredScopes(requested).filter((s) => SCOPE_PERMISSIONS[s].every((p) => can(actor, p)));
+    return offeredScopes(requested).filter((s) => beyond(actor, SCOPE_PERMISSIONS[s]).length === 0);
   }
 
   #pendingFor(id: string): Pending {

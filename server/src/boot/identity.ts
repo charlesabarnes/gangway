@@ -61,6 +61,10 @@ export function createIdentity({ db, repos, audit, origin, settings, logger }: C
     passwords,
     limiter: new LoginLimiter(),
     onCredentialsRevoked,
+    onLinksStale: (userId) => {
+      repos.userLinks.deleteForUser(userId);
+    },
+    permissionsOf: (roleId) => roles.for(roleId),
     signup: signupFor({ repos, audit, settings }, roles),
   });
   const mailer = new Mailer({

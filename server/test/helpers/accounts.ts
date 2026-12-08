@@ -51,6 +51,8 @@ export function setupAccounts(o: { signup?: SignupPolicy | null } = {}) {
     now,
     // As boot wires it: a new password or a disabled account ends any emailed link.
     onCredentialsRevoked: (id) => userLinks.deleteForUser(id),
+    onLinksStale: (id) => userLinks.deleteForUser(id),
+    permissionsOf: (roleId) => roles.for(roleId),
     signup: new Signup({
       policy: () => o.signup ?? null,
       orgs: new OrgsRepo(db, now),

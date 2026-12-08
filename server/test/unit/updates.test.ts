@@ -1,3 +1,4 @@
+import { ALL_PERMISSIONS } from "@gangway/shared/permissions";
 import { describe, expect, test } from "bun:test";
 import { updateRoutes } from "../../src/app/routes/updates.ts";
 import { loadConfig } from "../../src/config.ts";
@@ -176,7 +177,7 @@ describe("GET /v1/updates", () => {
         orgId: HOME_ORG_ID,
         tokenId: "system:test",
         scopes: ["admin"],
-        permissions: new Set(["users.manage"]),
+        permissions: new Set(ALL_PERMISSIONS),
       } as never,
       { email: "vi@example.com", password: PASSWORD, roleId: "viewer" },
     );

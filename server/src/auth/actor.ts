@@ -9,6 +9,7 @@ import {
   type SecretTargets,
 } from "@gangway/shared/permissions";
 import { sha256 } from "../util/hash.ts";
+import { HOME_ORG_ID } from "../db/repos/orgs.ts";
 
 export type { Permission, Scope };
 
@@ -122,6 +123,12 @@ export function workflowActor(
 }
 
 export const can = (actor: Actor, needed: Permission): boolean => actor.permissions.has(needed);
+
+export function beyond(actor: Actor, wanted: Iterable<Permission>): Permission[] {
+  return [...wanted].filter(
+    (p) => !can(actor, p) && !(actor.orgId !== HOME_ORG_ID && INSTANCE_PERMISSIONS.has(p)),
+  );
+}
 
 export function actorId(a: Actor): string {
   switch (a.kind) {
