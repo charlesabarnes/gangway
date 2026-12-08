@@ -140,7 +140,7 @@ export async function takeDown(
   actor: Actor,
   previewId: string,
   { reason, keep = false }: { reason: string; keep?: boolean | undefined },
-): Promise<{ takedowns: Takedown[]; destroyed: boolean; kept?: string }> {
+): Promise<{ takedowns: Takedown[]; destroyed: boolean; kept?: string; slept?: boolean }> {
   const p = acrossOrgs(() => d.ctx.previews.get(previewId));
   if (!p || p.state === "destroyed") {
     throw notFound(`no such preview: ${previewId}`);
@@ -157,17 +157,12 @@ export async function takeDown(
     new: { reason, orgId: p.orgId, hosts, ...(keep ? { keep } : {}) },
   });
   if (keep) {
-    if (p.state === "awake" && !servedByGangway(p)) {
-      await withOrg(p.orgId, () => sleepPreview(d.ctx, p.id, "taken down by the operator")).catch(
-        (err: unknown) => {
-          d.ctx.logger.warn("a taken-down preview did not sleep", {
-            previewId: p.id,
-            err: errorMessage(err),
-          });
-        },
-      );
+    const kept = "kept for review; lift the takedown to serve it";
+    if (d.ctx.inflight.has(p.id)) {
+      void sleepKept(d.ctx, p.id, p.orgId);
+      return { takedowns, destroyed: false, kept, slept: false };
     }
-    return { takedowns, destroyed: false, kept: "kept for review; lift the takedown to serve it" };
+    return { takedowns, destroyed: false, kept, slept: await sleepKept(d.ctx, p.id, p.orgId) };
   }
   try {
     await withOrg(p.orgId, () => destroy(d.ctx, p.id, actor));
@@ -177,6 +172,23 @@ export async function takeDown(
       return { takedowns, destroyed: false, kept: e.message };
     }
     throw e;
+  }
+}
+
+async function sleepKept(ctx: PreviewContext, previewId: string, orgId: string): Promise<boolean> {
+  for (let held = ctx.inflight.get(previewId); held; held = ctx.inflight.get(previewId)) {
+    await held.done.catch(() => undefined);
+  }
+  const p = withOrg(orgId, () => ctx.previews.get(previewId));
+  if (p?.state !== "awake" || servedByGangway(p) || !ctx.blocks?.gone("", previewId)) {
+    return p?.state === "asleep" || (p !== undefined && servedByGangway(p));
+  }
+  try {
+    await withOrg(orgId, () => sleepPreview(ctx, previewId, "taken down by the operator"));
+    return true;
+  } catch (err) {
+    ctx.logger.warn("a taken-down preview did not sleep", { previewId, err: errorMessage(err) });
+    return false;
   }
 }
 

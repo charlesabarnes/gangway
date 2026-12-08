@@ -167,6 +167,7 @@ test("a kept takedown blocks the preview, and lifting it serves the same preview
   );
   expect(await res.json()).toMatchObject({
     destroyed: false,
+    slept: true,
     takedowns: [{ hostname: site.host }],
   });
   expect((await visit(site.host)).status).toBe(410);
@@ -193,6 +194,36 @@ test("the operator lists every org's previews changed since a point", async () =
   expect(await list(`changedSince=${at + 1}`)).toEqual([]);
   expect((await home("/v1/operator/previews?limit=0")).status).toBe(400);
   expect((await other("/v1/operator/previews")).status).toBe(403);
+});
+
+test("the operator's preview list pages through each preview once, in order", async () => {
+  const { home, other, dir } = await twoOrgs();
+  const a = await deploy(other, "one");
+  const db = new Database(join(dir, "gangway.db"));
+  const at = (db.query("SELECT updated_at AS at FROM previews").get() as { at: number }).at;
+  for (const [id, when] of [
+    ["zz-same", at],
+    ["aa-later", at + 5],
+  ] as const) {
+    db.run("CREATE TEMP TABLE one AS SELECT * FROM previews WHERE id = ?", [a.id]);
+    db.run("UPDATE one SET id = ?, project = ?, updated_at = ?", [id, id, when]);
+    db.run("INSERT INTO previews SELECT * FROM one");
+    db.run("DROP TABLE one");
+  }
+  db.close();
+  type Listed = { previews: { id: string; updatedAt: number }[] };
+  const seen: string[] = [];
+  let q = "limit=1";
+  for (let i = 0; i < 5; i++) {
+    const page = (await (await home(`/v1/operator/previews?${q}`)).json()) as Listed;
+    const last = page.previews[0];
+    if (!last) {
+      break;
+    }
+    seen.push(last.id);
+    q = `limit=1&changedSince=${last.updatedAt}&after=${last.id}`;
+  }
+  expect(seen).toEqual([a.id, "zz-same", "aa-later"]);
 });
 
 test("changedSince lists the orgs whose people or state changed, with how many people", async () => {
