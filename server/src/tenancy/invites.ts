@@ -181,7 +181,10 @@ export class OrgInvites {
       const invite = invites.byTokenHash(hashOf(token));
       const person = users.get(actor.userId);
       const org = invite && orgs.get(invite.orgId);
-      if (!invite || !org || person?.email !== invite.email || this.#d.suspended(org.id)) {
+      if (!invite || !org || !person || this.#d.suspended(org.id)) {
+        throw notFound(GONE);
+      }
+      if (person.email.toLowerCase() !== invite.email) {
         throw notFound(GONE);
       }
       const member = users.roleIn(org.id, person.id) !== undefined;
