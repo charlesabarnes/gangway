@@ -46,3 +46,24 @@ export type OrgMember = {
   invited: boolean;
   joinedAt: number;
 };
+
+export type OrgRoleName = { id: string; name: string; kind: string | null };
+
+export type OrgInvite = {
+  id: string;
+  email: string;
+  role: OrgRoleName;
+  invitedBy: string;
+  createdAt: number;
+  expiresAt: number;
+};
+
+export type OrgInviteCreated = {
+  invite: OrgInvite;
+  link: string;
+  mail: { sent: true } | { sent: false; error: string } | null;
+};
+
+export type OrgInviteList = { invites: OrgInvite[]; roles: OrgRoleName[] };
+
+export type OrgJoined = { org: { id: string; slug: string; name: string }; role: OrgRoleName };

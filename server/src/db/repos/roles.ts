@@ -1,4 +1,5 @@
 import type { Role } from "@gangway/shared/domain";
+import type { OrgRoleName } from "@gangway/shared/orgs-api";
 import { isPermission, type Permission } from "@gangway/shared/permissions";
 import { orgFilter } from "../../tenancy/scope.ts";
 import type { Db } from "../types.ts";
@@ -28,6 +29,13 @@ export class RolesRepo {
       ...o.params,
     }) as RoleRow | undefined;
     return r ? rowToRole(r) : undefined;
+  }
+
+  namesIn(orgId: string): OrgRoleName[] {
+    return this.#db.query(
+      "SELECT id, name, kind FROM roles WHERE org_id = $orgId ORDER BY builtin DESC, name",
+      { orgId },
+    ) as OrgRoleName[];
   }
 
   /** Every org's admin role: admin is known by its kind, not its id. */

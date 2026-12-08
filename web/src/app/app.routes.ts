@@ -21,6 +21,12 @@ export const routes: Routes = [
     title: 'Choose a password · gangway',
     loadComponent: () => import('./features/auth/set-password').then((m) => m.SetPassword),
   },
+  // Unguarded: it keeps the link through a sign-in, which a guard's redirect would drop.
+  {
+    path: 'invite',
+    title: 'Invitation · gangway',
+    loadComponent: () => import('./features/org/accept-invite').then((m) => m.AcceptInvite),
+  },
   {
     path: 'setup',
     title: 'Set up · gangway',

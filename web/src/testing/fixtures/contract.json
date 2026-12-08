@@ -230,7 +230,8 @@
     "apps.install",
     "jobs.claim",
     "instance.orgs",
-    "org.read"
+    "org.read",
+    "org.members"
   ],
   "scopePermissions": {
     "read": ["previews.read", "logs.read", "events.read", "hosts.read"],
@@ -305,7 +306,8 @@
       "apps.install",
       "jobs.claim",
       "instance.orgs",
-      "org.read"
+      "org.read",
+      "org.members"
     ]
   },
   "githubStatus": {

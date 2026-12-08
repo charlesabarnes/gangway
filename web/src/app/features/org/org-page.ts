@@ -2,10 +2,11 @@ import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
-import type { OrgMember, OrgOverview } from '../../core/org.types';
+import type { OrgOverview } from '../../core/org.types';
 import { QueryCache } from '../../core/query';
 import { ErrorAlert } from '../../ui/error-alert';
 import { Skeleton } from '../../ui/skeleton';
+import { OrgPeople } from './org-people';
 
 type Meter = { label: string; used: string; max: string | null; ratio: number | null; id: string };
 
@@ -42,7 +43,7 @@ const meter = (
 /** The current org as its own people see it: the plan, what it allows next to what is in use, and who is in it. */
 @Component({
   selector: 'app-org-page',
-  imports: [ErrorAlert, Skeleton],
+  imports: [ErrorAlert, OrgPeople, Skeleton],
   template: `
     <section class="gw-page">
       <div class="gw-title-rule flex flex-wrap items-end justify-between gap-4">
@@ -109,50 +110,7 @@ const meter = (
         <app-skeleton kind="rows" [count]="2" />
       }
 
-      <div class="flex flex-col gap-3">
-        <h2 class="gw-h2">Members</h2>
-        @if (members.error(); as e) {
-          <app-error-alert [problem]="e" />
-        } @else if (members.data(); as list) {
-          <div class="overflow-x-auto">
-            <table class="w-full border-t border-ink text-sm" data-testid="members">
-              <thead>
-                <tr class="border-b border-ink text-left">
-                  <th class="gw-label py-2 pr-4 font-semibold">Email</th>
-                  <th class="gw-label py-2 pr-4 font-semibold">Role</th>
-                  <th class="gw-label py-2 pr-4 font-semibold">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (m of list; track m.id) {
-                  <tr
-                    class="border-b border-rule"
-                    [class.opacity-60]="m.disabled"
-                    data-testid="member-row"
-                  >
-                    <td class="py-2.5 pr-4 text-[15px] break-all">
-                      {{ m.email }}
-                      @if (m.id === me()) {
-                        <span class="gw-tag ml-1.5">you</span>
-                      }
-                    </td>
-                    <td class="py-2.5 pr-4">{{ m.role.name }}</td>
-                    <td class="py-2.5 pr-4">
-                      {{ m.disabled ? 'Disabled' : m.invited ? 'Invited' : 'Active' }}
-                    </td>
-                  </tr>
-                } @empty {
-                  <tr>
-                    <td colspan="3" class="py-3 text-muted">No one yet.</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        } @else {
-          <app-skeleton kind="rows" [count]="3" />
-        }
-      </div>
+      <app-org-people [manage]="manage()" (changed)="overview.refresh()" />
     </section>
   `,
 })
@@ -164,12 +122,10 @@ export class OrgPage {
   protected readonly overview = this.#queries.query('org', () =>
     firstValueFrom(this.#http.get<OrgOverview>('/v1/org')),
   );
-  protected readonly members = this.#queries.query('org/members', () =>
-    firstValueFrom(this.#http.get<{ members: OrgMember[] }>('/v1/org/members')).then(
-      (r) => r.members,
-    ),
+  // The home org's people are managed under Admin, so nothing here changes them.
+  protected readonly manage = computed(
+    () => this.#auth.can('org.members') && this.overview.data()?.org.home === false,
   );
-  protected readonly me = computed(() => this.#auth.user()?.id ?? null);
 
   protected readonly meters = computed<Meter[]>(() => {
     const o = this.overview.data();

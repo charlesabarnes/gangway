@@ -153,6 +153,54 @@ export class UsersRepo {
     ).n;
   }
 
+  roleIn(orgId: string, userId: string): string | undefined {
+    const r = this.#db.get(
+      "SELECT role_id FROM memberships WHERE org_id = $orgId AND user_id = $userId",
+      { orgId, userId },
+    ) as { role_id: string } | undefined;
+    return r?.role_id;
+  }
+
+  addMember(orgId: string, userId: string, roleId: string): void {
+    this.#db.run(
+      "INSERT INTO memberships (org_id, user_id, role_id, created_at) VALUES ($orgId, $userId, $roleId, $now)",
+      { orgId, userId, roleId, now: this.#now() },
+    );
+  }
+
+  setMemberRole(orgId: string, userId: string, roleId: string): void {
+    this.#db.run(
+      "UPDATE memberships SET role_id = $roleId WHERE org_id = $orgId AND user_id = $userId",
+      { orgId, userId, roleId },
+    );
+  }
+
+  /** Ends the membership and every credential the person held in that org. */
+  removeMember(orgId: string, userId: string): void {
+    const who = { orgId, userId };
+    this.#db.transaction(() => {
+      this.#db.run("DELETE FROM memberships WHERE org_id = $orgId AND user_id = $userId", who);
+      this.#db.run("DELETE FROM sessions WHERE user_id = $userId AND org_id = $orgId", who);
+      for (const table of ["api_tokens", "oauth_grants"]) {
+        this.#db.run(
+          `UPDATE ${table} SET revoked_at = $now
+            WHERE user_id = $userId AND org_id = $orgId AND revoked_at IS NULL`,
+          { ...who, now: this.#now() },
+        );
+      }
+    });
+  }
+
+  adminsIn(orgId: string, exceptUserId: string): number {
+    const row = this.#db.get(
+      `SELECT COUNT(*) AS n FROM memberships m JOIN users u ON u.id = m.user_id
+         JOIN roles r ON r.id = m.role_id
+        WHERE m.org_id = $orgId AND r.kind = 'admin' AND u.disabled = 0 AND m.user_id != $except`,
+      { orgId, except: exceptUserId },
+    ) as { n: number } | undefined;
+    return must(row, "a count row").n;
+  }
+
   /** An org's people, each with their role there rather than in the home org. */
   membersOf(orgId: string): OrgMember[] {
     return (
