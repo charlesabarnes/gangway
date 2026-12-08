@@ -59,10 +59,21 @@ export class DomainsRepo {
     return r ? rowToDomain(r) : undefined;
   }
 
-  /** Across every org: a name is claimed once on the whole server. */
+  /** This org's own claim on the name. */
   byName(name: string): Domain | undefined {
-    const r = this.#db.get("SELECT * FROM domains WHERE name = $name", { name }) as
-      DomainRow | undefined;
+    const o = orgFilter();
+    const r = this.#db.get(`SELECT * FROM domains WHERE name = $name AND ${o.sql}`, {
+      name,
+      ...o.params,
+    }) as DomainRow | undefined;
+    return r ? rowToDomain(r) : undefined;
+  }
+
+  /** The claim that has proven the name, whichever org holds it. */
+  activeByName(name: string): Domain | undefined {
+    const r = this.#db.get("SELECT * FROM domains WHERE name = $name AND status = 'active'", {
+      name,
+    }) as DomainRow | undefined;
     return r ? rowToDomain(r) : undefined;
   }
 

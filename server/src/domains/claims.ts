@@ -102,12 +102,26 @@ export function assertMayManage(
   }
 }
 
-function claimProblem(deps: ClaimDeps, name: string, kind: DomainKind): string | null {
+/** An org's cap on claims it has not proven: each costs DNS lookups every minute. */
+export const MAX_UNPROVEN_CLAIMS = 20;
+
+// Another org's claim counts only once proven; until then it must not keep anyone off a name.
+function standing(deps: ClaimDeps, orgId: string, except: readonly string[] = []): Domain[] {
+  return acrossOrgs(() => deps.domains.all()).filter(
+    (r) => !except.includes(r.id) && (r.orgId === orgId || r.status === "active"),
+  );
+}
+
+function claimProblem(
+  deps: ClaimDeps,
+  rows: readonly Domain[],
+  name: string,
+  kind: DomainKind,
+): string | null {
   const control = deps.registry.control();
   if (isWithin(name, control)) {
     return `${name} is under gangway's own domain ${control}; name previews with a label instead`;
   }
-  const rows = acrossOrgs(() => deps.domains.all());
   const wildcards = [
     ...new Set([
       ...deps.registry.pinned(),
@@ -145,13 +159,19 @@ export function claimDomain(
   if (target.kind === "org" && req.kind === "exact") {
     throw unprocessable("a hostname answers for one site: claim it on a project or a preview");
   }
-  const taken = acrossOrgs(() => deps.domains.byName(req.name));
-  if (taken) {
+  const rows = standing(deps, actor.orgId);
+  if (rows.some((r) => r.name === req.name)) {
     throw conflict(`${req.name} is already claimed`, { domain: req.name });
   }
-  const problem = claimProblem(deps, req.name, req.kind);
+  const problem = claimProblem(deps, rows, req.name, req.kind);
   if (problem) {
     throw unprocessable(problem, { domain: req.name });
+  }
+  const unproven = rows.filter((r) => r.orgId === actor.orgId && r.status !== "active").length;
+  if (unproven >= MAX_UNPROVEN_CLAIMS) {
+    throw conflict(
+      `${unproven} claims are still waiting for their DNS records; finish or remove some first`,
+    );
   }
 
   const d = deps.domains.create({
@@ -223,8 +243,10 @@ async function recheck(deps: ClaimDeps, claim: Domain, actor: Actor | null): Pro
   const owned = cnames.includes(want);
   const routingOk = there.some((a) => here.includes(a));
   const expired = deps.now() - d.createdAt.getTime() > CLAIM_PATIENCE_MS;
-  const status = statusAfterCheck(owned || d.status === "active", expired);
-  const lastError = checkError(d, { control, want }, { owned, routingOk });
+  const blocked = owned && d.status !== "active" ? takeOver(deps, d) : null;
+  const active = d.status === "active" || (owned && blocked === null);
+  const status = statusAfterCheck(active, expired);
+  const lastError = blocked ?? checkError(d, { control, want }, { owned, routingOk });
   deps.domains.recordCheck(d.id, { status, routingOk, lastError });
   const after = must(deps.domains.get(d.id), "the domain just checked");
   if (after.status !== d.status || after.routingOk !== d.routingOk) {
@@ -236,6 +258,26 @@ async function recheck(deps: ClaimDeps, claim: Domain, actor: Actor | null): Pro
     deps.audit.record(actor, "domain.verified", d.id, { new: { name: d.name } });
   }
   return viewOf(after, control);
+}
+
+/** The record names one claim, so an older active claim on the name has lost it. */
+function takeOver(deps: ClaimDeps, d: Domain): string | null {
+  const rival = acrossOrgs(() => deps.domains.activeByName(d.name));
+  const others = standing(deps, d.orgId, [d.id, rival?.id ?? d.id]);
+  const problem = claimProblem(deps, others, d.name, d.kind);
+  if (problem) {
+    return problem;
+  }
+  if (rival && rival.id !== d.id) {
+    const lastError = `_acme-challenge.${d.name} now points at another claim`;
+    acrossOrgs(() => {
+      deps.domains.recordCheck(rival.id, { status: "failed", routingOk: false, lastError });
+    });
+    withOrg(rival.orgId, () => {
+      deps.audit.record(null, "domain.displaced", rival.id, { old: { name: rival.name } });
+    });
+  }
+  return null;
 }
 
 function statusAfterCheck(active: boolean, expired: boolean): DomainStatus {

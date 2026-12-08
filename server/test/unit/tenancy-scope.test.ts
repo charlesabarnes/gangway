@@ -96,7 +96,9 @@ test("tokens, audit entries and domains stay with their org", async () => {
     "/v1/domains",
     post({ name: "previews.example.com", kind: "wildcard" }),
   );
-  expect(again.status).toBe(409);
+  expect(again.status).toBe(201);
+  const theirs = ((await again.json()) as { domain: { id: string } }).domain;
+  expect(theirs.id).not.toBe(domain.id);
 
   const own = (await (await home("/v1/audit")).json()) as { entries: { action: string }[] };
   expect(own.entries.map((e) => e.action)).toContain("domain.claimed");
