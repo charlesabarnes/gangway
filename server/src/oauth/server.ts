@@ -224,7 +224,12 @@ export class OAuthServer {
   }
 
   #grantable(actor: Actor, requested: readonly OAuthScope[]): OAuthScope[] {
-    return offeredScopes(requested).filter((s) => beyond(actor, SCOPE_PERMISSIONS[s]).length === 0);
+    // A scope made only of what another org cannot hold would be an empty promise.
+    return offeredScopes(requested).filter(
+      (s) =>
+        beyond(actor, SCOPE_PERMISSIONS[s]).length === 0 &&
+        SCOPE_PERMISSIONS[s].some((p) => can(actor, p)),
+    );
   }
 
   #pendingFor(id: string): Pending {

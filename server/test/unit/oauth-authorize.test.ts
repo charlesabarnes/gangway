@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { INSTANCE_PERMISSIONS } from "@gangway/shared/permissions";
 import { staticTokenVerifier, type Actor } from "../../src/auth/actor.ts";
 import { CONNECTOR, ISSUER, setupOAuth } from "../helpers/oauth.ts";
 import { HOME_ORG_ID } from "../../src/db/repos/orgs.ts";
@@ -91,6 +92,20 @@ describe("consent", () => {
     const env = staticTokenVerifier("gw_env", HOME_ORG_ID)("gw_env") as Actor;
     expect(() => s.oauth.view(env, id)).toThrow("only a person");
     expect(() => s.oauth.decide(env, id, { approve: true })).toThrow("only a person");
+  });
+
+  test("someone in another org is not offered a scope they could never use", async () => {
+    const s = await setupOAuth();
+    const tenant = {
+      ...s.ada,
+      orgId: "01TENANTORG000000000000000",
+      permissions: new Set([...s.ada.permissions].filter((p) => !INSTANCE_PERMISSIONS.has(p))),
+    } as never;
+    const id = requestIdOf(
+      await s.oauth.authorize(s.authorizeQuery({ scope: "read deploy themes" })),
+    );
+    expect(s.oauth.view(s.ada, id).grantable).toContain("themes");
+    expect(s.oauth.view(tenant, id).grantable).toEqual(["read", "deploy", "artifacts"]);
   });
 
   test("a viewer can grant read but not deploy, as when minting a token", async () => {
