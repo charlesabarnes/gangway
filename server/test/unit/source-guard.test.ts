@@ -121,6 +121,17 @@ describe("inspectComposeFile", () => {
     });
   });
 
+  test.each([
+    "github.com/attacker/payload",
+    "evil.example/x/y.git",
+    "user@evil.example:x/y.git",
+    "missing/compose.yaml",
+  ])("an include of %s, which compose could fetch or cannot find, is refused", async (ref) => {
+    await expect(
+      inspectComposeFile(tree({ "compose.yaml": `include:\n  - ${ref}\nservices: {}\n` })),
+    ).rejects.toThrow("is not a file in the uploaded source");
+  });
+
   test("an out-of-tree include is refused; broken YAML is a 422 that says so", async () => {
     await expect(
       inspectComposeFile(

@@ -42,7 +42,9 @@ const untagged = (image: string) => {
   return colon === -1 ? name : name.slice(0, colon);
 };
 
-const bareName = (image: string) => untagged(image).replace(/^(docker\.io\/)?(library\/)?/, "");
+// Docker reads index.docker.io as docker.io, so each spelling names the same local image.
+const bareName = (image: string) =>
+  untagged(image).replace(/^((index\.)?docker\.io\/)?(library\/)?/i, "");
 
 /** gangway names what it builds `gw-<instance>-<slug>-<service>`: another preview's image, perhaps with its secrets in a layer. */
 export const gangwayImage = (image: unknown) =>

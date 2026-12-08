@@ -119,7 +119,11 @@ const MAX_COMPOSE_FILES = 64;
 
 // git, oci and http includes fetch a file gangway never sees; `~` is the server's home.
 const remote = (p: string) =>
-  /^[a-z][\w+.-]*:/i.test(p) || p.startsWith("git@") || p.startsWith("~");
+  /^[a-z][\w+.-]*:/i.test(p) ||
+  /^[^/]+@[^/]+:/.test(p) ||
+  /^github\.com\//i.test(p) ||
+  /\.git(?:[#/]|$)/i.test(p) ||
+  p.startsWith("~");
 
 async function readComposeDoc(file: string, shown: string): Promise<unknown> {
   let doc: unknown;
@@ -173,6 +177,10 @@ async function inspectOne(
     if (ref.compose) {
       // An included file is its own project, with its own folder; an extended one is read in this one's.
       const next = ref.where === "include" ? projectDirs(walk, ref, here) : here;
+      const found = await Promise.all(places.map((p) => realpath(p).catch(() => null)));
+      if (found.every((f) => f === null)) {
+        throw unprocessable(`${ref.where}: ${ref.path} is not a file in the uploaded source`);
+      }
       for (const p of places) {
         await inspectOne(walk, p, next, path.relative(walk.srcDir, p));
       }

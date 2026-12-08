@@ -160,6 +160,9 @@ export function composeEnv(
   // An empty DOCKER_CONTEXT disables an active context, which would otherwise beat DOCKER_HOST.
   env["DOCKER_HOST"] = input.dockerHost;
   env["DOCKER_CONTEXT"] = "";
+  // An include or extends that names a git or OCI remote would load a compose file nobody checked.
+  env["COMPOSE_EXPERIMENTAL_GIT_REMOTE"] = "false";
+  env["COMPOSE_EXPERIMENTAL_OCI_REMOTE"] = "false";
   return env;
 }
 

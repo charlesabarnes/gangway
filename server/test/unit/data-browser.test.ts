@@ -78,6 +78,7 @@ describe("drivers", () => {
     expect(redisRefusal("GET x", false)).toBeNull();
     expect(redisRefusal("SET x 1", false)).toContain("turn on writes");
     expect(redisRefusal("SET x 1", true)).toBeNull();
+    expect(redisRefusal("-h evil.example GET x", true)).toContain("not an option");
     expect(redisRefusal("monitor", true)).toContain("not available");
     expect(redisRefusal("CONFIG SET dir /", true)).toContain("not available");
   });
