@@ -9,7 +9,7 @@ import { addonRoutes } from "../app/routes/addons.ts";
 import { artifactRoutes } from "../app/routes/artifacts.ts";
 import { auditRoutes } from "../app/routes/audit.ts";
 import { operatorRoutes } from "../app/routes/operator.ts";
-import { orgRoutes, type OrgRouteDeps } from "../app/routes/org.ts";
+import { orgRoutes, usageOf, type OrgRouteDeps } from "../app/routes/org.ts";
 import { authRoutes } from "../app/routes/auth.ts";
 import { domainRoutes } from "../app/routes/domains.ts";
 import { eventRoutes } from "../app/routes/events.ts";
@@ -118,15 +118,17 @@ export function v1Routes(api: Hono<AppEnv>, d: ApiRouteDeps): void {
     passwords: identity.passwords,
   });
   roleRoutes(api, identity.roles);
+  const orgDeps = orgRouteDeps(d);
   operatorRoutes(api, {
     ...repos,
     db: d.db,
     permissions: identity.roles,
     identities: repos.userIdentities,
+    usage: (orgId) => usageOf(orgDeps, orgId),
     audit,
     ctx,
   });
-  orgRoutes(api, orgRouteDeps(d));
+  orgRoutes(api, orgDeps);
   serverSettingRoutes(api, d);
   projectRoutes(api, {
     projects: repos.projects,

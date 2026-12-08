@@ -4,6 +4,8 @@ import {
   OrgLimitsChangeSchema,
   SuspendSchema,
   TakedownSchema,
+  type OperatorMember,
+  type OrgUsage,
 } from "@gangway/shared/orgs-api";
 import { actorId } from "../../auth/actor.ts";
 import type { UserIdentitiesRepo } from "../../db/repos/user-identities.ts";
@@ -23,7 +25,11 @@ import { readJson } from "../problem.ts";
 import { requirePermission } from "../middleware/auth.ts";
 
 export type OperatorDeps = OrgDeps &
-  Omit<SuspendDeps, "orgs" | "audit"> & { users: UsersRepo; identities: UserIdentitiesRepo };
+  Omit<SuspendDeps, "orgs" | "audit"> & {
+    users: UsersRepo;
+    identities: UserIdentitiesRepo;
+    usage: (orgId: string) => OrgUsage;
+  };
 
 const sinceOf = (raw: string | undefined): number | undefined => {
   if (raw === undefined) {
@@ -58,7 +64,16 @@ export function operatorRoutes(api: Hono<AppEnv>, d: OperatorDeps): void {
 
   api.get("/operator/orgs/:id", requirePermission("instance.orgs"), (c) => {
     const org = orgOf(c.req.param("id"));
-    return c.json({ org, limits: d.orgs.limitsOf(org.id) ?? null });
+    return c.json({ org, limits: d.orgs.limitsOf(org.id) ?? null, usage: d.usage(org.id) });
+  });
+
+  api.get("/operator/orgs/:id/members", requirePermission("instance.orgs"), (c) => {
+    const org = orgOf(c.req.param("id"));
+    const identities = d.identities.inOrg(org.id);
+    const members: OperatorMember[] = d.users
+      .membersOf(org.id)
+      .map((m) => ({ ...m, identities: identities.get(m.id) ?? [] }));
+    return c.json({ members });
   });
 
   // What a billing system calls when a plan changes; the same call twice changes nothing more.

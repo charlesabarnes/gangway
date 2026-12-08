@@ -73,3 +73,45 @@ test("only the home org's operator may look a person up", async () => {
   });
   expect(res.status).toBe(403);
 });
+
+test("the operator reads an org's usage and its members with their subjects", async () => {
+  const dir = tempDir();
+  const running = await bootWithFakeDaemon(dir, await freePort());
+  const admin = client(running);
+  const home = (path: string, init?: RequestInit) => admin(API, path, init);
+  const made = await home("/v1/operator/orgs", post({ slug: "other", name: "Other" }));
+  const otherId = ((await made.json()) as { org: { id: string } }).org.id;
+  const added = await home(
+    "/v1/users",
+    post({ email: "bea@example.com", roleId: "member", password: "correct horse battery staple" }),
+  );
+  const { user } = (await added.json()) as { user: { id: string } };
+  const db = new Database(join(dir, "gangway.db"));
+  db.query(
+    "INSERT INTO memberships (org_id, user_id, role_id, created_at) VALUES (?, ?, 'admin', 1)",
+  ).run(otherId, user.id);
+  db.query(
+    "INSERT INTO user_identities (issuer, subject, user_id, created_at, last_used_at) VALUES (?, 'sub-bea', ?, 1, 1)",
+  ).run(ISSUER, user.id);
+  db.close();
+
+  const seen = await home(`/v1/operator/orgs/${otherId}`);
+  expect(await seen.json()).toMatchObject({
+    org: { id: otherId },
+    usage: { sites: 0, apps: 0, awake: 0, storageBytes: 0, members: 1, buildMinutes: 0 },
+  });
+
+  const listed = await home(`/v1/operator/orgs/${otherId}/members`);
+  expect(listed.status).toBe(200);
+  expect(await listed.json()).toEqual({
+    members: [
+      expect.objectContaining({
+        id: user.id,
+        email: "bea@example.com",
+        role: { id: "admin", name: "admin", kind: "admin" },
+        identities: [{ issuer: ISSUER, subject: "sub-bea" }],
+      }),
+    ],
+  });
+  expect((await home("/v1/operator/orgs/nope/members")).status).toBe(404);
+});
