@@ -88,7 +88,11 @@ export class NodeHttpUpstream implements Upstream {
       });
 
       if (req.body) {
-        void sendBody(creq, capBody(req.body, this.#o.limits.maxBodyBytes, entry));
+        const body = capBody(req.body, this.#o.limits.maxBodyBytes, entry);
+        creq.on("close", () => {
+          void body.cancel().catch(() => undefined);
+        });
+        void sendBody(creq, body);
       } else {
         creq.end();
       }
@@ -100,6 +104,12 @@ function toResponse(cres: http.IncomingMessage, entry: RouteEntry): Response {
   const out = new Headers();
   for (const [k, v] of Object.entries(cres.headers)) {
     if (v === undefined) {
+      continue;
+    }
+    if (Array.isArray(v) && k === "set-cookie") {
+      for (const cookie of v) {
+        out.append(k, cookie);
+      }
       continue;
     }
     out.set(k, Array.isArray(v) ? v.join(", ") : v);
@@ -145,6 +155,8 @@ async function sendBody(creq: http.ClientRequest, body: ReadableStream<Uint8Arra
     creq.end();
   } catch (e) {
     creq.destroy(e as Error);
+  } finally {
+    void reader.cancel().catch(() => undefined);
   }
 }
 

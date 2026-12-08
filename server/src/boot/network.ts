@@ -26,6 +26,7 @@ import { withOrg } from "../tenancy/scope.ts";
 import { CertStore } from "../tls/certstore.ts";
 import type { CertBundle } from "../tls/types.ts";
 import { sleep } from "../util/async.ts";
+import { GENERATED_PASSWORD_LINE } from "../previews/password.ts";
 import type { Http } from "./http.ts";
 import { serveKitFont } from "../app/kit-fonts.ts";
 
@@ -147,7 +148,7 @@ function dispatchDeps(
       mcp: http.mcp.handler(),
     },
     gone: (host, previewId) => ctx.blocks?.gone(host, previewId) ?? false,
-    logTailFor: (id) => ctx.logs.tail(id, 50),
+    logTailFor: (id) => ctx.logs.tail(id, 50).filter((l) => !l.startsWith(GENERATED_PASSWORD_LINE)),
     clientIpFor: clientIpFor(d, resolveClientIp),
     onProxied: (entry) => {
       table.touch(entry.hostname, Date.now());

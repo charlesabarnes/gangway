@@ -38,7 +38,23 @@ function socketEntry(req: Request, deps: DispatchDeps): RouteEntry | null {
   if (entry?.state !== "awake") {
     return null;
   }
-  return deps.visibilityGate?.(entry, req) ? null : entry;
+  if (deps.visibilityGate?.(entry, req)) {
+    return null;
+  }
+  return deps.restricted?.(entry) && foreignSocketOrigin(req, entry.hostname) ? null : entry;
+}
+
+// No same-origin policy covers sockets: a sibling preview's page would ride the gate cookie.
+function foreignSocketOrigin(req: Request, hostname: string): boolean {
+  const origin = req.headers.get("origin");
+  if (origin === null) {
+    return false;
+  }
+  try {
+    return normalizeHost(new URL(origin).host) !== hostname;
+  } catch {
+    return true;
+  }
 }
 
 // A Response when the client is over its allowance, true once upgraded, false to dispatch it.
@@ -67,6 +83,8 @@ function upgradeToPreview(
     path: url.pathname + url.search,
     protocol,
     cookie: stripGangwayCookies(req.headers.get("cookie")) ?? undefined,
+    origin: req.headers.get("origin") ?? undefined,
+    clientIp,
     release,
   };
   const upgraded = protocol

@@ -12,6 +12,7 @@ import type { DispatchDeps } from "../../src/net/dispatch.ts";
 
 const BASE = "preview.test.invalid";
 const PREVIEW = `fixture-web.${BASE}`;
+let gated = false;
 
 let upstream: AnyServer | undefined;
 let listener: RunningListener | undefined;
@@ -100,6 +101,12 @@ beforeAll(async () => {
     idleTimeout: 60,
     fetch(req, server) {
       const url = new URL(req.url);
+      if (url.pathname === "/ws-headers") {
+        const seen = JSON.stringify(Object.fromEntries(req.headers));
+        return server.upgrade(req, { data: seen })
+          ? undefined
+          : new Response("no", { status: 400 });
+      }
       if (url.pathname === "/ws") {
         const p = req.headers.get("sec-websocket-protocol")?.split(",")[0]?.trim();
         const ok = p
@@ -174,6 +181,11 @@ beforeAll(async () => {
     },
     websocket: {
       maxPayloadLength: 8 * 1024 * 1024,
+      open(ws) {
+        if (typeof ws.data === "string") {
+          ws.send(ws.data);
+        }
+      },
       message(ws, m) {
         ws.send(m);
       },
@@ -220,6 +232,7 @@ beforeAll(async () => {
     surfaceEnabled: () => true,
     handlers: { app: () => new Response("APP") },
     clientIpFor: () => "10.9.9.9",
+    restricted: () => gated,
   };
 
   listener = startListener({
@@ -423,6 +436,41 @@ describe("streaming and limits", () => {
 });
 
 describe("WebSocket relay", () => {
+  const firstMessage = (path: string, origin: string) =>
+    new Promise<string | null>((res) => {
+      const ws = new WebSocket(`wss://127.0.0.1:${listener!.port}${path}`, {
+        headers: { host: PREVIEW, origin, cookie: "app=1" },
+        tls: { rejectUnauthorized: false },
+      });
+      ws.onmessage = (e) => {
+        res(String(e.data));
+        ws.close();
+      };
+      ws.onerror = () => res(null);
+      ws.onclose = () => res(null);
+      setTimeout(() => res(null), 5000);
+    });
+
+  test("the upstream handshake carries the visitor's Host, Origin, cookie and address", async () => {
+    const seen = JSON.parse((await firstMessage("/ws-headers", `https://${PREVIEW}`)) ?? "{}");
+    expect(seen).toMatchObject({
+      host: PREVIEW,
+      origin: `https://${PREVIEW}`,
+      cookie: "app=1",
+      "x-forwarded-for": "10.9.9.9",
+    });
+  });
+
+  test("a gated preview refuses a socket opened by a page on another preview", async () => {
+    gated = true;
+    try {
+      expect(await firstMessage("/ws-headers", `https://evil.${BASE}`)).toBeNull();
+      expect(await firstMessage("/ws-headers", `https://${PREVIEW}`)).not.toBeNull();
+    } finally {
+      gated = false;
+    }
+  });
+
   test("echoes text and binary, negotiates a subprotocol, propagates close", async () => {
     const ws = new WebSocket(`wss://127.0.0.1:${listener!.port}/ws`, {
       protocols: ["gangway-v1"],
