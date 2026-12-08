@@ -20,6 +20,43 @@ const MIN_TTL_MS = 5 * 60_000;
 const MAX_TTL_MS = 24 * 3_600_000;
 const MAX_CACHE = 500;
 
+// Schemes a redirect may never use, whatever the client says; a private-use scheme such as
+// cursor:// or a reverse-domain one is fine (RFC 8252 §7.1).
+const BLOCKED_SCHEMES = new Set([
+  "javascript:",
+  "data:",
+  "file:",
+  "vbscript:",
+  "about:",
+  "blob:",
+  "ftp:",
+  "ws:",
+  "wss:",
+]);
+
+export function redirectProblem(raw: unknown): string | null {
+  if (typeof raw !== "string" || raw.length === 0 || raw.length > 2048) {
+    return "each redirect_uri is a string URL";
+  }
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return `${raw} is not an absolute URL`;
+  }
+  if (u.hash) {
+    return `${raw} has a fragment`;
+  }
+  if (BLOCKED_SCHEMES.has(u.protocol)) {
+    return `${u.protocol} redirects are refused`;
+  }
+  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
+  if (u.protocol === "http:" && !loopback) {
+    return `${raw}: plain http is only for localhost, 127.0.0.1 or [::1]`;
+  }
+  return null;
+}
+
 const PRIVATE = new BlockList();
 for (const [net, bits] of [
   ["0.0.0.0", 8],
@@ -116,12 +153,9 @@ const safeLookup: typeof dnsLookup = ((
     const bad = list.find((a) => !isPublicAddress(a.address));
     if (!first || bad) {
       callback(
-        Object.assign(
-          new Error(
-            `refusing to fetch client metadata from a non-public address (${bad?.address ?? "none"})`,
-          ),
-          { code: "EACCES" },
-        ),
+        Object.assign(new Error("refusing to fetch client metadata from a non-public address"), {
+          code: "EACCES",
+        }),
         "",
         0,
       );
@@ -174,9 +208,13 @@ export const fetchDocument: DocumentFetcher = (url) =>
         res.on("error", reject);
       },
     );
-    req.on("timeout", () =>
-      req.destroy(new ClientMetadataError("client metadata document took longer than 5 s")),
-    );
+    const tooSlow = () =>
+      req.destroy(new ClientMetadataError("client metadata document took longer than 5 s"));
+    const deadline = setTimeout(tooSlow, TIMEOUT_MS);
+    req.on("timeout", tooSlow);
+    req.on("close", () => {
+      clearTimeout(deadline);
+    });
     req.on("error", reject);
     req.end();
   });
@@ -212,13 +250,14 @@ export function parseDocument(url: string, f: Fetched): ClientMetadata {
     throw new ClientMetadataError("client metadata document's client_id does not match its URL");
   }
   const uris = d["redirect_uris"];
-  if (
-    !Array.isArray(uris) ||
-    uris.length === 0 ||
-    uris.length > 20 ||
-    !uris.every((u) => typeof u === "string" && u.length <= 2048)
-  ) {
+  if (!Array.isArray(uris) || uris.length === 0 || uris.length > 20) {
     throw new ClientMetadataError("client metadata document has no usable redirect_uris");
+  }
+  const problem = uris.map(redirectProblem).find((p) => p !== null);
+  if (problem) {
+    throw new ClientMetadataError(
+      `client metadata document has a redirect_uri that is refused: ${problem}`,
+    );
   }
   const method = d["token_endpoint_auth_method"];
   // ChatGPT declares private_key_jwt but also lists "none" here, so it can still act as a public client.

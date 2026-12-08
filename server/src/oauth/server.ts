@@ -36,7 +36,7 @@ export {
 
 const PENDING_TTL_MS = 10 * 60_000;
 const CODE_TTL_MS = 60_000;
-const MAX_PENDING = 1_000;
+const MAX_PENDING = 5_000;
 const TOUCH_EVERY_MS = 60_000;
 
 const ACCESS_SHAPE = /^gwa_[A-Za-z0-9_-]{43}$/;
@@ -297,6 +297,9 @@ export class OAuthServer {
     }
     const secretTargets = grantedTargets(actor, chosen as OAuthScope[], answer.secretTargets);
     this.#pending.delete(id);
+    if (p.registered) {
+      this.#d.registry?.approved(p.clientId);
+    }
 
     const code = randomBytes(32).toString("base64url");
     this.#tokens.remember(code, {

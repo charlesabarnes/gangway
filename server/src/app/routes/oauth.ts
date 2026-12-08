@@ -106,6 +106,7 @@ function registerRoute(
 
 export function oauthRootRoutes(app: Hono<AppEnv>, d: OAuthRouteDeps): void {
   const budget = new Budget(60);
+  const authorizations = new Budget(10);
   const on = (surface: string) => surface === "app" && d.enabled();
 
   app.get("/.well-known/oauth-authorization-server", (c) => {
@@ -118,6 +119,9 @@ export function oauthRootRoutes(app: Hono<AppEnv>, d: OAuthRouteDeps): void {
   app.get("/oauth/authorize", async (c) => {
     if (!on(c.env.surface)) {
       return problemResponse(c, notFound(`no such resource: ${c.req.path}`));
+    }
+    if (!authorizations.take(c.env.clientIp)) {
+      return errorPage("Too many authorization requests from this address. Wait a minute.");
     }
     const out = await d.oauth.authorize(new URLSearchParams(new URL(c.req.url).search));
     if (out.kind === "page") {

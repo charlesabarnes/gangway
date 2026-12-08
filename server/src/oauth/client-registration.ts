@@ -4,6 +4,7 @@ import type { OAuthClientsRepo } from "../db/repos/oauth-clients.ts";
 import {
   ClientMetadataError,
   cleanClientName,
+  redirectProblem,
   type ClientMetadata,
   type ClientMetadataStore,
 } from "./client-metadata.ts";
@@ -13,21 +14,8 @@ export const REGISTERED_PREFIX = "gwc_";
 
 const MAX_CLIENTS = 5_000;
 const UNUSED_FOR_MS = 86_400_000;
+const IDLE_FOR_MS = 30 * 86_400_000;
 const GRANT_TYPES = ["authorization_code", "refresh_token"];
-// Schemes a redirect may never use, whatever the client says; a private-use scheme such as
-// cursor:// or a reverse-domain one is fine (RFC 8252 §7.1).
-const BLOCKED_SCHEMES = new Set([
-  "javascript:",
-  "data:",
-  "file:",
-  "vbscript:",
-  "about:",
-  "blob:",
-  "ftp:",
-  "ws:",
-  "wss:",
-]);
-
 export type RegistrationErrorCode = "invalid_redirect_uri" | "invalid_client_metadata";
 
 export class RegistrationError extends Error {
@@ -50,29 +38,11 @@ export type RegistrationResponse = {
 };
 
 function checkRedirect(raw: unknown): string {
-  if (typeof raw !== "string" || raw.length === 0 || raw.length > 2048) {
-    throw new RegistrationError("invalid_redirect_uri", "each redirect_uri is a string URL");
+  const problem = redirectProblem(raw);
+  if (problem) {
+    throw new RegistrationError("invalid_redirect_uri", problem);
   }
-  let u: URL;
-  try {
-    u = new URL(raw);
-  } catch {
-    throw new RegistrationError("invalid_redirect_uri", `${raw} is not an absolute URL`);
-  }
-  if (u.hash) {
-    throw new RegistrationError("invalid_redirect_uri", `${raw} has a fragment`);
-  }
-  if (BLOCKED_SCHEMES.has(u.protocol)) {
-    throw new RegistrationError("invalid_redirect_uri", `${u.protocol} redirects are refused`);
-  }
-  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
-  if (u.protocol === "http:" && !loopback) {
-    throw new RegistrationError(
-      "invalid_redirect_uri",
-      `${raw}: plain http is only for localhost, 127.0.0.1 or [::1]`,
-    );
-  }
-  return raw;
+  return raw as string;
 }
 
 function subsetOf(value: unknown, allowed: readonly string[], field: string): void {
@@ -128,6 +98,7 @@ export class ClientRegistry {
     const now = this.#now();
     if (this.#repo.count() >= MAX_CLIENTS) {
       this.#repo.purgeUnused(now - UNUSED_FOR_MS);
+      this.#repo.purgeIdle(now - IDLE_FOR_MS);
       if (this.#repo.count() >= MAX_CLIENTS) {
         throw new RegistrationError(
           "temporarily_unavailable",
@@ -153,13 +124,16 @@ export class ClientRegistry {
     if (!c) {
       throw new ClientMetadataError("no client is registered with that client_id");
     }
-    this.#repo.touch(clientId, this.#now());
     return {
       clientId: c.id,
       clientName: c.clientName,
       redirectUris: c.redirectUris,
       registered: true,
     };
+  }
+
+  approved(clientId: string): void {
+    this.#repo.touch(clientId, this.#now());
   }
 
   purgeUnused(): number {

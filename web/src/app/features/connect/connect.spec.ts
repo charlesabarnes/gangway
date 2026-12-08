@@ -97,6 +97,19 @@ describe('Connect', () => {
     await r.until(() => went.length === 1, 'the navigation');
   });
 
+  it('never follows a redirect that would run script here', async () => {
+    const { r, went } = await open();
+    r.http.expectOne('/v1/oauth/requests/req-1').flush({ request: request() });
+    await r.settle();
+    (r.byTestId('deny') as HTMLButtonElement).click();
+    await r.settle();
+    r.http
+      .expectOne({ method: 'POST', url: '/v1/oauth/requests/Zm9vYmFyYmF6cXV4cXV1eHF1dXhxdXV4' })
+      .flush({ redirect: 'javascript:alert(1)//?error=access_denied' });
+    await r.settle();
+    expect(went).toEqual([]);
+  });
+
   it('an expired request says so; no request in the link says so without asking', async () => {
     const { r } = await open();
     r.http.expectOne('/v1/oauth/requests/req-1').flush(

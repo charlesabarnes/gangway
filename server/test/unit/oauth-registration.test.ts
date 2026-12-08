@@ -82,13 +82,14 @@ describe("the registry", () => {
     expect(() => reg.get("gwc_nope")).toThrow("no client is registered");
   });
 
-  test("a registration never used is purged after a day; one that authorized is kept", async () => {
+  test("a registration never approved is purged after a day; an approved one is kept", async () => {
     const s = setupAccounts();
     let now = 1_000_000;
     const reg = new ClientRegistry(new OAuthClientsRepo(s.db), () => now);
     const idle = reg.register({ redirect_uris: ["http://localhost/a"] }).client_id;
     const used = reg.register({ redirect_uris: ["http://localhost/b"] }).client_id;
-    reg.get(used);
+    reg.get(idle);
+    reg.approved(used);
     now += 86_400_000 + 1;
     expect(reg.purgeUnused()).toBe(1);
     expect(() => reg.get(idle)).toThrow();

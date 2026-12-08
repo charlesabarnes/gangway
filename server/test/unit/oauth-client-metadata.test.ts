@@ -169,3 +169,16 @@ describe("client metadata documents: what they must say", () => {
     expect(redirectAllowed(uri, registered)).toBe(allowed);
   });
 });
+
+describe("client metadata documents: where they may send the browser", () => {
+  test.each([
+    ["javascript:fetch('/v1/tokens')//", "javascript: redirects are refused"],
+    ["data:text/html,<script>1</script>", "data: redirects are refused"],
+    ["http://evil.example/cb", "plain http is only for localhost"],
+    ["https://app.example/cb#frag", "has a fragment"],
+  ])("refuses the redirect %s", (uri, why) => {
+    expect(() => parseDocument(CLAUDE, ok({ client_id: CLAUDE, redirect_uris: [uri] }))).toThrow(
+      why,
+    );
+  });
+});

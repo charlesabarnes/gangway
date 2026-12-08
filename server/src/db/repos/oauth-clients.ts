@@ -40,7 +40,7 @@ export class OAuthClientsRepo {
       : undefined;
   }
 
-  /** Marks a client as having started an authorization, which keeps it past the purge. */
+  /** Marks a client as approved by a person, which keeps it past the purge. */
   touch(id: string, now: number): void {
     this.#db.run("UPDATE oauth_clients SET last_used_at = $now WHERE id = $id", { id, now });
   }
@@ -56,6 +56,14 @@ export class OAuthClientsRepo {
   purgeUnused(before: number): number {
     return this.#db.run(
       `DELETE FROM oauth_clients WHERE last_used_at IS NULL AND created_at < $before
+         AND NOT EXISTS (SELECT 1 FROM oauth_grants g WHERE g.client_id = oauth_clients.id)`,
+      { before },
+    ).changes;
+  }
+
+  purgeIdle(before: number): number {
+    return this.#db.run(
+      `DELETE FROM oauth_clients WHERE last_used_at < $before
          AND NOT EXISTS (SELECT 1 FROM oauth_grants g WHERE g.client_id = oauth_clients.id)`,
       { before },
     ).changes;
