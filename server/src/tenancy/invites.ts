@@ -24,6 +24,7 @@ import {
 import type { Mailer } from "../mail/mailer.ts";
 import { sha256 } from "../util/hash.ts";
 import { ulid } from "../util/ulid.ts";
+import { backs, stillBacks } from "./invite-authority.ts";
 import { SUSPENDED } from "./limits.ts";
 import { HOME_PEOPLE, refuseBeyond, type PermissionsOf } from "./members.ts";
 
@@ -48,6 +49,9 @@ export type OrgInvitesDeps = {
 
 // One answer for a wrong, used, expired or revoked link and for the wrong person holding it.
 const GONE = "that invitation is not valid for this account, has expired or was already used";
+
+const NO_LONGER =
+  "you no longer manage this org's people, or no longer hold that role's permissions";
 
 const hashOf = (token: string) => sha256(token, "hex");
 
@@ -106,6 +110,9 @@ export class OrgInvites {
     const token = randomBytes(32).toString("base64url");
     const invite = db.transaction(() => {
       admit();
+      if (!stillBacks(this.#d, actor, input.roleId)) {
+        throw forbidden(NO_LONGER);
+      }
       const known = users.getByEmail(input.email);
       if (known && users.roleIn(orgId, known.id) !== undefined) {
         throw conflict("that person is already in this org");
@@ -173,7 +180,7 @@ export class OrgInvites {
   }
 
   accept(actor: Actor, token: string): OrgJoined {
-    const { db, invites, users, orgs, audit } = this.#d;
+    const { db, invites, users, orgs, roles, audit } = this.#d;
     if (actor.kind !== "user") {
       throw forbidden("only a signed-in person accepts an invitation");
     }
@@ -184,10 +191,12 @@ export class OrgInvites {
       if (!invite || !org || !person || this.#d.suspended(org.id)) {
         throw notFound(GONE);
       }
-      if (person.email.toLowerCase() !== invite.email) {
+      const sent = { orgId: org.id, invitedBy: invite.invitedBy, roleId: invite.role.id };
+      if (person.email.toLowerCase() !== invite.email || !backs(this.#d, sent)) {
         throw notFound(GONE);
       }
-      const member = users.roleIn(org.id, person.id) !== undefined;
+      const had = users.roleIn(org.id, person.id);
+      const member = had !== undefined;
       if (!member) {
         this.#admitSeats(org.id, users.memberCount(org.id) + invites.openCount(org.id));
       }
@@ -197,12 +206,18 @@ export class OrgInvites {
       if (!member) {
         users.addMember(org.id, person.id, invite.role.id);
       }
-      return { invite, org, member };
+      const kept = roles.namesIn(org.id).find((r) => r.id === had);
+      return { invite, org, member, role: kept ?? invite.role };
     });
-    const { invite, org } = joined;
+    const { invite, org, role } = joined;
     audit.record({ ...actor, orgId: org.id }, "org.invite.accepted", invite.id, {
-      new: { email: invite.email, roleId: invite.role.id, userId: actor.userId },
+      new: {
+        email: invite.email,
+        roleId: role.id,
+        userId: actor.userId,
+        ...(joined.member ? { alreadyMember: true } : {}),
+      },
     });
-    return { org: { id: org.id, slug: org.slug, name: org.name }, role: invite.role };
+    return { org: { id: org.id, slug: org.slug, name: org.name }, role };
   }
 }

@@ -130,6 +130,36 @@ describe('managing the people of an org', () => {
     expect(r.byTestId('invite-made')).toBeNull();
   });
 
+  it('keeps showing the link when revoking its invite fails', async () => {
+    const r = await managed();
+    const email = r.byTestId('invite-email') as HTMLInputElement;
+    email.value = 'cal@example.com';
+    email.dispatchEvent(new Event('input'));
+    await r.settle();
+    r.byTestId('invite-form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    const link = 'https://app.example.test/invite#' + 'C'.repeat(43);
+    r.http.expectOne('/v1/org/invites').flush({ invite: INVITE, link, mail: null });
+    await r.settle();
+    r.http.expectOne('/v1/org/invites').flush({ invites: [INVITE], roles: ROLES });
+    await r.settle();
+
+    await click(r, r.byTestId('invite-revoke')!);
+    r.http
+      .expectOne('/v1/org/invites/i1')
+      .flush({ title: 'error', status: 500, detail: 'x' }, { status: 500, statusText: 'Error' });
+    await r.settle();
+    r.http.expectOne('/v1/org/invites').flush({ invites: [INVITE], roles: ROLES });
+    await r.settle();
+    expect(r.text('invite-link')).toBe(link);
+
+    await click(r, r.byTestId('invite-revoke')!);
+    r.http.expectOne('/v1/org/invites/i1').flush(null);
+    await r.settle();
+    r.http.expectOne('/v1/org/invites').flush({ invites: [], roles: ROLES });
+    await r.settle();
+    expect(r.byTestId('invite-link')).toBeNull();
+  });
+
   it('revokes an invite, changes a role and removes a member', async () => {
     const r = await managed();
     await click(r, r.byTestId('invite-revoke')!);
@@ -173,7 +203,7 @@ describe('accepting an invitation', () => {
   const JOINED = { org: { id: 'acme', slug: 'acme', name: 'Acme' }, role: ROLES[1] };
 
   async function open(o: { token?: string; signedIn?: boolean } = {}) {
-    sessionStorage.clear();
+    if (o.token !== '') sessionStorage.clear();
     location.hash = o.token ?? TOKEN;
     const went: string[] = [];
     const r = await render(AcceptInvite, {
@@ -222,6 +252,34 @@ describe('accepting an invitation', () => {
     expect(r.byTestId('switch')).toBeNull();
   });
 
+  it('keeps the link when the request got no answer, and drops it on a refusal', async () => {
+    const lost = await open();
+    lost.r.http.expectOne('/v1/org/invites/accept').error(new ProgressEvent('error'));
+    await lost.r.settle();
+    expect(lost.r.byTestId('gone')).toBeNull();
+    expect(sessionStorage.getItem('gw-invite')).toBe(TOKEN);
+
+    TestBed.resetTestingModule();
+    const down = await open({ token: '' });
+    down.r.http
+      .expectOne('/v1/org/invites/accept')
+      .flush({ title: 'error', status: 503, detail: 'x' }, { status: 503, statusText: 'Down' });
+    await down.r.settle();
+    expect(sessionStorage.getItem('gw-invite')).toBe(TOKEN);
+
+    TestBed.resetTestingModule();
+    const again = await open({ token: '' });
+    const sent = again.r.http.expectOne('/v1/org/invites/accept');
+    expect(sent.request.body).toEqual({ token: TOKEN });
+    sent.flush(
+      { title: 'not found', status: 404, detail: 'x' },
+      { status: 404, statusText: 'Not Found' },
+    );
+    await again.r.settle();
+    expect(again.r.byTestId('gone')).not.toBeNull();
+    expect(sessionStorage.getItem('gw-invite')).toBeNull();
+  });
+
   it('keeps the link through a sign-in, and asks nothing before it', async () => {
     const { r } = await open({ signedIn: false });
     r.http.expectNone('/v1/org/invites/accept');
@@ -231,6 +289,7 @@ describe('accepting an invitation', () => {
   });
 
   it('has nothing to accept without a link', async () => {
+    sessionStorage.clear();
     const { r } = await open({ token: '' });
     r.http.expectNone('/v1/org/invites/accept');
     expect(r.byTestId('gone')).not.toBeNull();

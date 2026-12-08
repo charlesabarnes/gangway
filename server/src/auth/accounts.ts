@@ -322,6 +322,13 @@ export class Accounts {
       if (isAdminNow && stopsBeingOne && users.countActiveAdmins(id) === 0) {
         throw conflict("this is the last enabled admin; promote or enable another admin first");
       }
+      const orphaned =
+        patch.disabled === true && !before.disabled ? this.#onlyAdminOf(id) : undefined;
+      if (orphaned !== undefined) {
+        throw conflict(
+          `this is the last enabled admin of the org "${orphaned}"; make someone else an admin there first`,
+        );
+      }
       if (credentials) {
         users.setPassword(id, credentials);
       }
@@ -348,6 +355,14 @@ export class Accounts {
       },
     });
     return after;
+  }
+
+  #onlyAdminOf(id: string): string | undefined {
+    const { users } = this.#d;
+    return users
+      .memberships(id)
+      .find((m) => !m.org.home && m.role.kind === "admin" && users.adminsIn(m.org.id, id) === 0)
+      ?.org.slug;
   }
 
   async changeOwnPassword(

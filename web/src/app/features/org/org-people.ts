@@ -319,10 +319,10 @@ export class OrgPeople {
   }
 
   protected async revoke(i: OrgInvite): Promise<void> {
-    await this.#row(i.id, `Could not revoke the invitation for ${i.email}`, () =>
+    const gone = await this.#row(i.id, `Could not revoke the invitation for ${i.email}`, () =>
       firstValueFrom(this.#http.delete(`/v1/org/invites/${i.id}`)),
     );
-    if (this.made()?.invite.id === i.id) this.made.set(null);
+    if (gone && this.made()?.invite.id === i.id) this.made.set(null);
     await this.#loadInvites();
   }
 

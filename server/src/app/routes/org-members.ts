@@ -14,7 +14,7 @@ export type OrgMemberRouteDeps = {
 
 /** The people of the credential's own org, never one named in the URL. */
 export function orgMemberRoutes(api: Hono<AppEnv>, d: OrgMemberRouteDeps): void {
-  api.get("/org/invites", requirePermission("org.read"), (c) => {
+  api.get("/org/invites", requirePermission("org.members"), (c) => {
     c.header("cache-control", "no-store");
     return c.json(d.invites.list(c.get("actor").orgId));
   });
