@@ -296,8 +296,9 @@ export class OAuthServer {
       );
     }
     const secretTargets = grantedTargets(actor, chosen as OAuthScope[], answer.secretTargets);
+    const purged = p.registered && this.#d.registry?.approved(p.clientId) === false;
     this.#pending.delete(id);
-    if (p.registered && this.#d.registry?.approved(p.clientId) === false) {
+    if (purged) {
       throw conflict("this client's registration has expired; connect it again");
     }
 
