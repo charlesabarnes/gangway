@@ -88,11 +88,7 @@ export class NodeHttpUpstream implements Upstream {
       });
 
       if (req.body) {
-        const body = capBody(req.body, this.#o.limits.maxBodyBytes, entry);
-        creq.on("close", () => {
-          void body.cancel().catch(() => undefined);
-        });
-        void sendBody(creq, body);
+        void sendBody(creq, capBody(req.body, this.#o.limits.maxBodyBytes, entry));
       } else {
         creq.end();
       }
@@ -142,17 +138,22 @@ function toResponse(cres: http.IncomingMessage, entry: RouteEntry): Response {
 
 async function sendBody(creq: http.ClientRequest, body: ReadableStream<Uint8Array>): Promise<void> {
   const reader = body.getReader();
+  // The reader owns the stream: a dead request cancels through it and ends a wait for drain.
+  const closed = new Promise<void>((r) => creq.once("close", r));
+  void closed.then(() => reader.cancel().catch(() => undefined));
   try {
     for (;;) {
       const { done, value } = await reader.read();
-      if (done) {
+      if (done || creq.destroyed) {
         break;
       }
       if (!creq.write(value)) {
-        await new Promise((r) => creq.once("drain", r));
+        await Promise.race([new Promise((r) => creq.once("drain", r)), closed]);
       }
     }
-    creq.end();
+    if (!creq.destroyed) {
+      creq.end();
+    }
   } catch (e) {
     creq.destroy(e as Error);
   } finally {

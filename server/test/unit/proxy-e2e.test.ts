@@ -233,6 +233,7 @@ beforeAll(async () => {
     handlers: { app: () => new Response("APP") },
     clientIpFor: () => "10.9.9.9",
     restricted: () => gated,
+    publicPort: 8443,
   };
 
   listener = startListener({
@@ -458,6 +459,7 @@ describe("WebSocket relay", () => {
       origin: `https://${PREVIEW}`,
       cookie: "app=1",
       "x-forwarded-for": "10.9.9.9",
+      "x-forwarded-port": "8443",
     });
   });
 

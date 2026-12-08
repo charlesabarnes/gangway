@@ -85,6 +85,7 @@ function upgradeToPreview(
     cookie: stripGangwayCookies(req.headers.get("cookie")) ?? undefined,
     origin: req.headers.get("origin") ?? undefined,
     clientIp,
+    port: deps.publicPort,
     release,
   };
   const upgraded = protocol

@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { capBody } from "../../src/net/limits.ts";
+import net from "node:net";
+import { capBody, DEFAULT_LIMITS } from "../../src/net/limits.ts";
+import { NodeHttpUpstream } from "../../src/net/upstream.ts";
 import type { RouteEntry } from "../../src/routing/table.ts";
 
 const entry = () => ({ bytesInFlight: 0 }) as RouteEntry;
@@ -38,5 +40,39 @@ describe("capBody: bytes in flight", () => {
     await reader.read();
     await expect(reader.read()).rejects.toThrow("exceeds 150 bytes");
     expect(e.bytesInFlight).toBe(0);
+  });
+});
+
+describe("an upload to an app that dies", () => {
+  test("is counted out again, though the app stopped reading before it hung up", async () => {
+    const sockets: net.Socket[] = [];
+    const app = net.createServer((s) => {
+      s.pause();
+      sockets.push(s);
+    });
+    await new Promise<void>((r) => app.listen(0, "127.0.0.1", r));
+    const { port } = app.address() as net.AddressInfo;
+    const e = { bytesInFlight: 0, upstreamHost: "127.0.0.1", upstreamPort: port } as RouteEntry;
+    const upstream = new NodeHttpUpstream({
+      dial: { dial: "direct" },
+      limits: { ...DEFAULT_LIMITS, maxBodyBytes: 1024 * 1024 * 1024 },
+      timeoutMs: 10_000,
+      publicPort: 443,
+    });
+    const req = new Request("http://app.test/upload", {
+      method: "POST",
+      body: chunks(100_000, 64 * 1024),
+      duplex: "half",
+    });
+    const answer = upstream.fetch(req, e, { clientIp: "203.0.113.7" }).catch((x: unknown) => x);
+    await Bun.sleep(300);
+    expect(e.bytesInFlight).toBeGreaterThan(0);
+    for (const s of sockets) {
+      s.destroy();
+    }
+    expect(await answer).toBeInstanceOf(Error);
+    await Bun.sleep(50);
+    expect(e.bytesInFlight).toBe(0);
+    app.close();
   });
 });

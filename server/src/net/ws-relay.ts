@@ -8,6 +8,7 @@ export type WsData = {
   cookie?: string | undefined;
   origin?: string | undefined;
   clientIp?: string | undefined;
+  port?: number | undefined;
   /** Counts the socket out of its client's allowance. */
   release?: (() => void) | undefined;
 };
@@ -21,7 +22,7 @@ export const wsRelay = {
   idleTimeout: 300,
 
   open(ws: ServerWebSocket<WsData>) {
-    const { entry, path, protocol, cookie, origin, clientIp } = ws.data;
+    const { entry, path, protocol, cookie, origin, clientIp, port } = ws.data;
     const url = `ws://${entry.upstreamHost}:${entry.upstreamPort}${path}`;
     const headers: Record<string, string> = {
       host: entry.hostname,
@@ -30,6 +31,7 @@ export const wsRelay = {
       ...(cookie ? { cookie } : {}),
       ...(origin ? { origin } : {}),
       ...(clientIp ? { "x-forwarded-for": clientIp } : {}),
+      ...(port ? { "x-forwarded-port": String(port) } : {}),
     };
     const upstream = new WebSocket(url, {
       headers,

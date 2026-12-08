@@ -19,7 +19,13 @@ import { isUlid } from "../util/ulid.ts";
 
 export const LOG_STREAMS = ["system", "build", "seed", "stdout", "stderr"] as const;
 export type LogStream = (typeof LOG_STREAMS)[number];
-export type LogLine = { n: number; ts: number; stream: LogStream; line: string };
+export type LogLine = {
+  n: number;
+  ts: number;
+  stream: LogStream;
+  line: string;
+  private?: true;
+};
 export type LogListener = (l: LogLine) => void;
 
 const MAX_LINE = 8 * 1024;
@@ -89,7 +95,7 @@ export class PreviewLogs {
     return join(this.#dir, `${previewId}.jsonl`);
   }
 
-  append(previewId: string, stream: LogStream, text: string): void {
+  append(previewId: string, stream: LogStream, text: string, o: { private?: true } = {}): void {
     const path = this.#path(previewId);
     let n = this.#next.get(previewId) ?? (readBack(path, (g) => g.length > 0).at(-1)?.n ?? 0) + 1;
     const out: LogLine[] = [];
@@ -103,6 +109,7 @@ export class PreviewLogs {
         ts: this.#now(),
         stream,
         line: redactString(this.#masked(previewId, clipped)),
+        ...(o.private ? { private: true as const } : {}),
       });
     }
     if (out.length === 0) {
@@ -172,6 +179,7 @@ export class PreviewLogs {
 
   tail(previewId: string, count = 50): string[] {
     return this.read(previewId, 0, count)
+      .filter((l) => !l.private)
       .slice(-count)
       .map((l) => l.line);
   }

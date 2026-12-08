@@ -87,8 +87,6 @@ export function entryPassword(p: StoredPreviewPassword): EntryPassword {
   return { mode: "inherit" };
 }
 
-export const GENERATED_PASSWORD_LINE = "preview password (generated";
-
 export function logGenerated(
   ctx: Pick<PreviewContext, "logs">,
   previewId: string,
@@ -97,7 +95,8 @@ export function logGenerated(
   ctx.logs.append(
     previewId,
     "system",
-    `${GENERATED_PASSWORD_LINE}, shown only in this log): ${password}`,
+    `preview password (generated, shown only in this log): ${password}`,
+    { private: true },
   );
 }
 

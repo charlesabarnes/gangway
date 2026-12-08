@@ -51,7 +51,8 @@ describe("deploying with a password", () => {
     const t = withPasswords();
     const preview = await deployNamed(t, "gen", { password: { mode: "generate" } });
     expect(preview.password).toBe("generated");
-    const lines = t.ctx.logs.tail(preview.id, 500).filter((l) => l.includes("preview password"));
+    const all = t.ctx.logs.read(preview.id).map((l) => l.line);
+    const lines = all.filter((l) => l.includes("preview password"));
     expect(lines).toHaveLength(1);
     const plain = /: ([a-z0-9-]{19})$/.exec(lines[0]!)![1]!;
     expect(await passwords.verify(plain, t.previews.passwordOf(preview.id).secret!)).toBe(true);
@@ -63,9 +64,9 @@ describe("deploying with a password", () => {
     const t = withPasswords("generated");
     const preview = await deployNamed(t, "auto");
     expect(preview.password).toBe("generated");
-    expect(
-      t.ctx.logs.tail(preview.id, 500).some((l) => l.includes("preview password (generated")),
-    ).toBe(true);
+    const line = t.ctx.logs.read(preview.id).find((l) => l.line.includes("(generated"));
+    expect(line).toMatchObject({ private: true });
+    expect(t.ctx.logs.tail(preview.id, 500).join("\n")).not.toContain("(generated");
   });
 
   test("none opens it whatever the default", async () => {
