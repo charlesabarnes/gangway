@@ -8,7 +8,8 @@
  * - own: makes or reads something of the caller's own; when the body names another org's thing
  *   (`refused`), it must not be a 2xx.
  * - instance: the server's own; another org gets 403, the home org may use it.
- * - operator: the home org's operator acting on orgs by id, by design.
+ * - operator: the home org's operator acting on orgs by id, by design. One that lists across orgs
+ *   says so (`acrossOrgs`); the home org's answer then holds other orgs' things, and only its.
  * - shared: the server's own catalogue, read by every org and changed only by the home org.
  * - public: before any credential; called with none, and it may carry nothing of an org's.
  * - middleware: not a route.
@@ -23,7 +24,7 @@ export type Rule =
   | { kind: "stream" }
   | { kind: "own"; why: string; body?: Body; refused?: true }
   | { kind: "instance"; why: string; body?: Body }
-  | { kind: "operator" }
+  | { kind: "operator"; acrossOrgs?: true }
   | { kind: "shared"; why: string; body?: Body }
   | { kind: "public"; why: string }
   | { kind: "middleware" };
@@ -153,6 +154,7 @@ export const ROUTES: Record<string, Rule> = {
   "GET /v1/operator/memberships": { kind: "operator" },
   "POST /v1/operator/orgs/:id/suspend": { kind: "operator" },
   "POST /v1/operator/orgs/:id/resume": { kind: "operator" },
+  "GET /v1/operator/previews": { kind: "operator", acrossOrgs: true },
   "POST /v1/operator/previews/:id/takedown": { kind: "operator" },
   "GET /v1/operator/takedowns": { kind: "operator" },
   "DELETE /v1/operator/takedowns/:hostname": { kind: "operator" },

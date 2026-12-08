@@ -40,7 +40,9 @@ async function deploy(as: Call, name: string) {
     "/v1/previews?wait=true",
     send("POST", { name, visibility: "public", source: WHOAMI }),
   );
-  expect(res.status).toBe(201);
+  if (res.status !== 201) {
+    throw new Error(`deploy ${name}: ${res.status} ${await res.text()}`);
+  }
   const { preview } = (await res.json()) as { preview: { id: string; urls: { url: string }[] } };
   return { id: preview.id, host: new URL(preview.urls[0]!.url).hostname };
 }
@@ -154,6 +156,43 @@ test("the operator reads the usage of the org it names, not of its own", async (
   expect(theirs.usage).toEqual(own.usage);
   const mine = (await (await home("/v1/org")).json()) as Seen;
   expect(mine.usage.sites + mine.usage.apps).toBe(0);
+});
+
+test("a kept takedown blocks the preview, and lifting it serves the same preview again", async () => {
+  const { home, other, visit } = await twoOrgs();
+  const site = await deploy(other, "site");
+  const res = await home(
+    `/v1/operator/previews/${site.id}/takedown`,
+    send("POST", { reason: "flagged", keep: true }),
+  );
+  expect(await res.json()).toMatchObject({
+    destroyed: false,
+    takedowns: [{ hostname: site.host }],
+  });
+  expect((await visit(site.host)).status).toBe(410);
+  const kept = (await (await other(`/v1/previews/${site.id}`)).json()) as { state: string };
+  expect(kept.state).not.toBe("destroyed");
+  await home(`/v1/operator/takedowns/${site.host}`, send("DELETE"));
+  expect((await visit(site.host)).status).toBe(200);
+});
+
+test("the operator lists every org's previews changed since a point", async () => {
+  const { home, other, otherId } = await twoOrgs();
+  const a = await deploy(other, "one");
+  type Listed = {
+    previews: { id: string; orgId: string; hostnames: string[]; updatedAt: number }[];
+  };
+  const all = (await (await home("/v1/operator/previews?limit=1")).json()) as Listed;
+  expect(all.previews).toMatchObject([{ id: a.id, orgId: otherId, hostnames: [a.host] }]);
+  const at = all.previews[0]!.updatedAt;
+  const list = async (q: string) =>
+    ((await (await home(`/v1/operator/previews?${q}`)).json()) as Listed).previews.map((p) => p.id);
+  expect(await list(`changedSince=${at - 1}`)).toEqual([a.id]);
+  expect(await list(`changedSince=${at}`)).toEqual([a.id]);
+  expect(await list(`changedSince=${at}&after=${a.id}`)).toEqual([]);
+  expect(await list(`changedSince=${at + 1}`)).toEqual([]);
+  expect((await home("/v1/operator/previews?limit=0")).status).toBe(400);
+  expect((await other("/v1/operator/previews")).status).toBe(403);
 });
 
 test("changedSince lists the orgs whose people or state changed, with how many people", async () => {

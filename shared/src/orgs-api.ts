@@ -48,7 +48,18 @@ export const SuspendSchema = z.strictObject({
 
 export const TakedownSchema = z.strictObject({
   reason: z.string().trim().min(1).max(500),
+  /** Blocked and put to sleep, not destroyed: lifting the takedown brings it back. */
+  keep: z.boolean().optional(),
 });
+
+export type OperatorPreview = {
+  id: string;
+  orgId: string;
+  name: string;
+  state: string;
+  hostnames: string[];
+  updatedAt: number;
+};
 
 /** A hostname the operator took down: it answers 410 until lifted. */
 export type Takedown = {

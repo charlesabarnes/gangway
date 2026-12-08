@@ -139,7 +139,7 @@ export async function takeDown(
   d: SuspendDeps,
   actor: Actor,
   previewId: string,
-  reason: string,
+  { reason, keep = false }: { reason: string; keep?: boolean | undefined },
 ): Promise<{ takedowns: Takedown[]; destroyed: boolean; kept?: string }> {
   const p = acrossOrgs(() => d.ctx.previews.get(previewId));
   if (!p || p.state === "destroyed") {
@@ -153,7 +153,22 @@ export async function takeDown(
     createdBy: actorId(actor),
   });
   blocksOf(d.ctx).takeDown(p.id, hosts);
-  d.audit.record(actor, "preview.takedown", p.id, { new: { reason, orgId: p.orgId, hosts } });
+  d.audit.record(actor, "preview.takedown", p.id, {
+    new: { reason, orgId: p.orgId, hosts, ...(keep ? { keep } : {}) },
+  });
+  if (keep) {
+    if (p.state === "awake" && !servedByGangway(p)) {
+      await withOrg(p.orgId, () => sleepPreview(d.ctx, p.id, "taken down by the operator")).catch(
+        (err: unknown) => {
+          d.ctx.logger.warn("a taken-down preview did not sleep", {
+            previewId: p.id,
+            err: errorMessage(err),
+          });
+        },
+      );
+    }
+    return { takedowns, destroyed: false, kept: "kept for review; lift the takedown to serve it" };
+  }
   try {
     await withOrg(p.orgId, () => destroy(d.ctx, p.id, actor));
     return { takedowns, destroyed: true };
