@@ -77,15 +77,12 @@ test("a code is not exchanged once its person has left the code's org", async ()
   expect(t.s.exchange(atHome).access_token).toMatch(/^gwa_/);
 });
 
-test("a used code replayed after its person left still revokes its grant", async () => {
+test("a used code replayed after its person left is still told it was used", async () => {
   const t = await twoOrgs();
   const code = await t.codeIn(t.acme);
   t.s.exchange(code);
-  const live = () => t.s.db.query("SELECT id FROM oauth_grants WHERE revoked_at IS NULL").length;
-  expect(live()).toBe(1);
   t.members.remove(tokenActor("op", ["admin"], t.acme), t.s.user.id);
-  expect(live()).toBe(1);
 
+  expect(t.s.db.query("SELECT id FROM oauth_grants WHERE revoked_at IS NULL")).toHaveLength(0);
   expect(() => t.s.exchange(code)).toThrow("already used");
-  expect(live()).toBe(0);
 });
