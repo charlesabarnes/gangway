@@ -289,6 +289,8 @@ export class OrgPeople {
       const r = await firstValueFrom(this.#http.get<OrgInviteList>('/v1/org/invites'));
       this.open.set(r.invites);
       this.roles.set(r.roles);
+      const shown = this.made()?.invite.id;
+      if (shown !== undefined && !r.invites.some((i) => i.id === shown)) this.made.set(null);
     } catch (e) {
       this.#toasts.problem('Could not load the invitations', toProblem(e));
     }

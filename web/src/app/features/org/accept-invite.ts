@@ -103,15 +103,19 @@ export class AcceptInvite {
       this.joined.set(
         await firstValueFrom(this.#http.post<OrgJoined>('/v1/org/invites/accept', { token })),
       );
-      sessionStorage.removeItem(KEPT);
+      this.#forget(token);
     } catch (err) {
       const p = toProblem(err);
       // Only a refusal of the link ends it; no answer, or one about the session, is retried.
       const refused = p.status >= 400 && p.status < 500 && p.status !== 401 && p.status !== 429;
-      if (refused) sessionStorage.removeItem(KEPT);
+      if (refused) this.#forget(token);
       if (p.status === 404) this.gone.set(true);
       else this.error.set(p.detail);
     }
+  }
+
+  #forget(token: string): void {
+    if (sessionStorage.getItem(KEPT) === token) sessionStorage.removeItem(KEPT);
   }
 
   protected async go(j: OrgJoined): Promise<void> {

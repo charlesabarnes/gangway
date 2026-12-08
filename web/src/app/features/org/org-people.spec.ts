@@ -104,9 +104,10 @@ describe('managing the people of an org', () => {
     expect(sent.request.method).toBe('POST');
     expect(sent.request.body).toEqual({ email: 'dee@example.com', roleId: 'r2' });
     const link = 'https://app.example.test/invite#' + 'A'.repeat(43);
-    sent.flush({ invite: { ...INVITE, id: 'i2', email: 'dee@example.com' }, link, mail: null });
+    const dee = { ...INVITE, id: 'i2', email: 'dee@example.com' };
+    sent.flush({ invite: dee, link, mail: null });
     await r.settle();
-    r.http.expectOne('/v1/org/invites').flush({ invites: [INVITE], roles: ROLES });
+    r.http.expectOne('/v1/org/invites').flush({ invites: [INVITE, dee], roles: ROLES });
     await r.settle();
     expect(r.text('invite-link')).toBe(link);
     expect(r.text('invite-made-note')).toContain('Email is not set up');
@@ -151,6 +152,27 @@ describe('managing the people of an org', () => {
     r.http.expectOne('/v1/org/invites').flush({ invites: [INVITE], roles: ROLES });
     await r.settle();
     expect(r.text('invite-link')).toBe(link);
+
+    await click(r, r.byTestId('invite-revoke')!);
+    r.http.expectOne('/v1/org/invites/i1').error(new ProgressEvent('error'));
+    await r.settle();
+    r.http.expectOne('/v1/org/invites').flush({ invites: [], roles: ROLES });
+    await r.settle();
+    expect(r.byTestId('invite-link')).toBeNull();
+  });
+
+  it('drops the link once its invite is revoked', async () => {
+    const r = await managed();
+    const email = r.byTestId('invite-email') as HTMLInputElement;
+    email.value = 'cal@example.com';
+    email.dispatchEvent(new Event('input'));
+    await r.settle();
+    r.byTestId('invite-form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    const link = 'https://app.example.test/invite#' + 'C'.repeat(43);
+    r.http.expectOne('/v1/org/invites').flush({ invite: INVITE, link, mail: null });
+    await r.settle();
+    r.http.expectOne('/v1/org/invites').flush({ invites: [INVITE], roles: ROLES });
+    await r.settle();
 
     await click(r, r.byTestId('invite-revoke')!);
     r.http.expectOne('/v1/org/invites/i1').flush(null);
@@ -278,6 +300,16 @@ describe('accepting an invitation', () => {
     await again.r.settle();
     expect(again.r.byTestId('gone')).not.toBeNull();
     expect(sessionStorage.getItem('gw-invite')).toBeNull();
+  });
+
+  it('leaves a later invitation alone when an earlier one is answered', async () => {
+    const { r } = await open();
+    sessionStorage.setItem('gw-invite', 'later');
+    r.http
+      .expectOne('/v1/org/invites/accept')
+      .flush({ title: 'gone', status: 404, detail: 'x' }, { status: 404, statusText: 'Gone' });
+    await r.settle();
+    expect(sessionStorage.getItem('gw-invite')).toBe('later');
   });
 
   it('keeps the link through a sign-in, and asks nothing before it', async () => {

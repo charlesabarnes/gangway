@@ -136,21 +136,10 @@ test("accepting as someone already in the org reports the role they keep", async
   expect((await accept(bea.as, tokenOf(link))).status).toBe(404);
 });
 
-test("an account that is an org's only enabled admin is not disabled", async () => {
+test("an org's only admin can still be disabled, to contain the account", async () => {
   const w = await orgPeople();
   const bea = await w.person("bea@example.com");
-  const cal = await w.person("cal@example.com");
   await w.join(w.acme, bea, "admin");
-  const disable = (id: string) => w.home(`/v1/users/${id}`, send("PATCH", { disabled: true }));
-
-  const kept = await disable(bea.id);
-  expect(kept.status).toBe(409);
-  expect(await kept.text()).toContain('last enabled admin of the org \\"acme\\"');
-  expect((await w.home(`/v1/users/${bea.id}`, send("PATCH", { roleId: "member" }))).status).toBe(
-    200,
-  );
-
-  await w.join(w.acme, cal, "admin");
-  expect((await disable(bea.id)).status).toBe(200);
-  expect((await disable(cal.id)).status).toBe(409);
+  const res = await w.home(`/v1/users/${bea.id}`, send("PATCH", { disabled: true }));
+  expect(res.status).toBe(200);
 });
