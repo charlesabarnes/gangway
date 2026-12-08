@@ -133,7 +133,7 @@ describe("the secrets tool", () => {
     const s = setupTools();
     const me = agent();
     await deployApp(s, me);
-    const out = s.tools.secrets(s.scope(me), {
+    const out = s.tools.setSecrets(s.scope(me), {
       target: { preview: "app" },
       set: { API_KEY: "sk-live-abcdef123" },
     });
@@ -150,14 +150,14 @@ describe("the secrets tool", () => {
     await deployApp(s, agent(DEFAULT_SECRET_TARGETS, "t-other"));
     s.projects.create({ orgId: HOME_ORG_ID, id: "P1", name: "shop", slug: "shop" });
     const me = agent();
-    expect(() => s.tools.secrets(s.scope(me), { target: { org: true }, set: { A: "b" } })).toThrow(
-      "may not set org-wide secrets",
-    );
     expect(() =>
-      s.tools.secrets(s.scope(me), { target: { project: "shop" }, set: { A: "b" } }),
+      s.tools.setSecrets(s.scope(me), { target: { org: true }, set: { A: "b" } }),
+    ).toThrow("may not set org-wide secrets");
+    expect(() =>
+      s.tools.setSecrets(s.scope(me), { target: { project: "shop" }, set: { A: "b" } }),
     ).toThrow('may not set secrets on project "shop"');
     expect(() =>
-      s.tools.secrets(s.scope(me), { target: { preview: "app" }, set: { A: "b" } }),
+      s.tools.setSecrets(s.scope(me), { target: { preview: "app" }, set: { A: "b" } }),
     ).toThrow("only on previews it deployed");
   });
 
@@ -165,7 +165,7 @@ describe("the secrets tool", () => {
     const s = setupTools();
     const me = agent();
     await deployApp(s, me);
-    const issued = s.tools.secrets(s.scope(me), { target: { preview: "app" }, upload: "new" });
+    const issued = s.tools.setSecrets(s.scope(me), { target: { preview: "app" }, upload: "new" });
     const id = /upload: "([A-Za-z0-9_-]{43})"/.exec(issued)![1]!;
     expect(issued).toContain(`--data-binary @.env '`);
     const names = await s.secretUploads.receive(
@@ -173,12 +173,12 @@ describe("the secrets tool", () => {
       new Response('# comment\nexport API_KEY="sk-live-abcdef123"\nOTHER=plain # note\n').body,
     );
     expect(names).toEqual(["API_KEY", "OTHER"]);
-    const out = s.tools.secrets(s.scope(me), { target: { preview: "app" }, upload: id });
+    const out = s.tools.setSecrets(s.scope(me), { target: { preview: "app" }, upload: id });
     expect(out).toContain("API_KEY");
     expect(out).not.toContain("sk-live");
-    expect(() => s.tools.secrets(s.scope(me), { target: { preview: "app" }, upload: id })).toThrow(
-      "no such secret upload",
-    );
+    expect(() =>
+      s.tools.setSecrets(s.scope(me), { target: { preview: "app" }, upload: id }),
+    ).toThrow("no such secret upload");
   });
 });
 

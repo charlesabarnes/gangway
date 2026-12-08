@@ -19,19 +19,24 @@ import { nameOf, resolveFor } from "./resolve.ts";
 import { jsonObject, plain } from "./tool-specs.ts";
 import type { ToolDeps } from "./tool-deps.ts";
 
-export const DomainsArgs = z.object({
-  target: z
-    .preprocess(
-      jsonObject,
-      z.union([
-        z.strictObject({ org: z.literal(true) }),
-        z.strictObject({ project: z.string().min(1).max(64) }),
-        z.strictObject({ preview: z.string().min(1).max(2048) }),
-      ]),
-    )
-    .describe(
-      '{preview: "<name>"} for one preview, {project: "<slug>"} for a repository\'s previews, or {org: true} for the whole server.',
-    ),
+const Target = z
+  .preprocess(
+    jsonObject,
+    z.union([
+      z.strictObject({ org: z.literal(true) }),
+      z.strictObject({ project: z.string().min(1).max(64) }),
+      z.strictObject({ preview: z.string().min(1).max(2048) }),
+    ]),
+  )
+  .describe(
+    '{preview: "<name>"} for one preview, {project: "<slug>"} for a repository\'s previews, or {org: true} for the whole server.',
+  );
+
+export const DomainsArgs = z.strictObject({ target: Target });
+export type DomainsArgs = z.infer<typeof DomainsArgs>;
+
+export const SetDomainsArgs = z.object({
+  target: Target,
   use: DomainNameSchema.nullable()
     .optional()
     .describe(
@@ -56,14 +61,27 @@ export const DomainsArgs = z.object({
     .optional()
     .describe("Project only: the preview the project's own hostnames answer for; null for none."),
 });
-export type DomainsArgs = z.infer<typeof DomainsArgs>;
+export type SetDomainsArgs = z.infer<typeof SetDomainsArgs>;
 
 export const DOMAINS_TOOL = {
-  title: "Domains and custom hostnames",
+  title: "List domains and custom hostnames",
   description:
-    "Choose which domain previews are named under, claim the user's own domains (a wildcard for previews, or exact hostnames like www.client.com), and see what DNS to set. A claim is verified by a CNAME the user adds; gangway then gets its certificate. With only a target it lists the domain in use, the domains available and the claims with their status.",
+    "The domain a preview, a project or the whole server is named under, the domains available to it, and the user's claimed domains with their status and the DNS records each still needs. Changes nothing.",
   inputSchema: plain(DomainsArgs),
-  annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  annotations: { readOnlyHint: true, openWorldHint: false },
+};
+
+export const SET_DOMAINS_TOOL = {
+  title: "Change domains and custom hostnames",
+  description:
+    "Choose which domain previews are named under, claim the user's own domains (a wildcard for previews, or exact hostnames like www.client.com) or give one up, choose a project's production preview, and ask DNS to verify a claim now. A claim is verified by a CNAME the user adds; gangway then gets its certificate. The answer lists the domains and the DNS records to set.",
+  inputSchema: plain(SetDomainsArgs),
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
 };
 
 function claimDeps(d: ToolDeps): ClaimDeps {
@@ -168,9 +186,17 @@ function claimed(c: ClaimDeps, t: DomainTarget, name: string): Domain {
   return found;
 }
 
-export async function manageDomains(d: ToolDeps, actor: Actor, args: DomainsArgs) {
+export function listDomains(d: ToolDeps, actor: Actor, args: DomainsArgs): string {
+  return summary(d, claimDeps(d), targetOf(d, actor, args.target));
+}
+
+export async function manageDomains(d: ToolDeps, actor: Actor, args: SetDomainsArgs) {
+  const { target, ...changes } = args;
+  if (Object.values(changes).every((v) => v === undefined || v === false)) {
+    throw unprocessable("nothing to change: give use, claim, remove, production or check");
+  }
   const c = claimDeps(d);
-  const t = targetOf(d, actor, args.target);
+  const t = targetOf(d, actor, target);
   const notes: string[] = [];
   if (args.check) {
     assertMayManage(c, actor, t.kind, t.kind === "preview" ? t.preview.id : null);

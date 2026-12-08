@@ -26,7 +26,7 @@ Check before you send it:
 - **The port:** the server must listen on `$PORT` on `0.0.0.0`. If it hard-codes `localhost` or a port, say so; don't rewrite the user's code without asking.
 - **Data:** if the code reads `DATABASE_URL` or `REDIS_URL`, pass `addons: ["postgres"]` (or `redis`, `mysql`); gangway sets those variables. It is a throwaway database: migrations and seeds must run at startup, or the app starts empty.
 - **Secrets:** `.env` files are not in the upload (below). Never `cat` or read one: its values would pass through the conversation. If the app needs secrets (API keys, a hosted database's URL), send them as the preview's own:
-  - **From a file** (the usual case): call the `secrets` tool with just `upload: "new"` (no target yet: the preview does not exist). Run the `curl … --data-binary @.env` line it prints, from the directory with the file; gangway answers with the names only. Then deploy with `secretsUpload: "<id>"`.
+  - **From a file** (the usual case): call the `set_secrets` tool with just `upload: "new"` (no target yet: the preview does not exist). Run the `curl … --data-binary @.env` line it prints, from the directory with the file; gangway answers with the names only. Then deploy with `secretsUpload: "<id>"`.
   - **Values the user typed to you:** deploy with `secrets: {NAME: "value"}`.
   - They are stored on the preview, merged over the project's and the org's, kept across rebuilds, and masked in its logs.
   - If the repository is already a gangway project, `project: "<slug>"` also applies that project's secrets.
@@ -56,7 +56,7 @@ Call `deploy` with `upload: "<the id>"` and:
 - `title`: what the user calls it, e.g. "Shop front". `icon` + `iconColor`: what it is about.
 - `check`: the paths that matter, e.g. `["/", "/api/health"]`.
 - `addons`, `project` and `secretsUpload` (or `secrets`) if step 1 found them.
-- `domain`, only if the user names one of the server's domains (the `domains` tool lists them). For their own hostname, like `www.example.com`, deploy first, then `domains` with `target: {preview: "<name>"}` and `claim`; it answers with the DNS records to add.
+- `domain`, only if the user names one of the server's domains (the `domains` tool lists them). For their own hostname, like `www.example.com`, deploy first, then `set_domains` with `target: {preview: "<name>"}` and `claim`; it answers with the DNS records to add.
 
 Leave `visibility` out: the server's setting decides. Pass it only when the user asks for public, unlisted or private. The same goes for `ttl`: the server's default applies unless the user says how long.
 

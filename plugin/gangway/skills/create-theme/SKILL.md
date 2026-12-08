@@ -1,6 +1,6 @@
 ---
 name: create-theme
-description: Create or update a gangway artifact theme from a source -- a website, a stylesheet or design-tokens file, a Tailwind config, a brand guide, a logo, or a description -- so the user's documents, decks and canvases come out in their own brand. Maps the source onto gangway's colour tokens for light and dark, its fonts, a shape and layout style and a logo, saves it with the MCP theme tool, and shows it on a sample artifact. Use when the user asks for a custom theme, their brand's look, or to change an existing theme.
+description: Create or update a gangway artifact theme from a source -- a website, a stylesheet or design-tokens file, a Tailwind config, a brand guide, a logo, or a description -- so the user's documents, decks and canvases come out in their own brand. Maps the source onto gangway's colour tokens for light and dark, its fonts, a shape and layout style and a logo, saves it with the MCP set_theme tool, and shows it on a sample artifact. Use when the user asks for a custom theme, their brand's look, or to change an existing theme.
 argument-hint: "[URL, file path, or description of the look]"
 ---
 
@@ -33,7 +33,7 @@ Every artifact that names the theme (`theme: <id>`) picks it up, and changing th
   - A brand guide PDF or an image: read the listed hex values. Colours picked by eye from a picture are guesses, so say so.
   - An `.svg` logo: use it as the logo.
 - **A description** ("like a newspaper", "calm greens"): choose the colours yourself, and say they are your choice.
-- **Changing an existing theme:** call the MCP `theme` tool with just `id` to read what it has now, then change only what the user asked for.
+- **Changing an existing theme:** call the MCP `theme` tool with its `id` to read what it has now (with no `id` it lists the themes), then change only what the user asked for.
 
 ## 2. Map it onto the tokens
 
@@ -105,7 +105,7 @@ Tell the user which of their fonts you could not match.
 
 ## 3. Save it
 
-Call the gangway MCP `theme` tool with:
+Call the gangway MCP `set_theme` tool with:
 
 - `id`: short, lowercase, e.g. `acme`;
 - `name`, e.g. "Acme";
@@ -128,7 +128,7 @@ Deploy one sample with `deploy`:
 
 A report shows most tokens at once: headline stats, a chart with several series and a table. For a brand that mostly makes slides, add a `deck/pitch` too: its title and section slides show the `header-*` tokens. If you set `grid` or `nodes`, add a `canvas/architecture` too. Artifacts have a light/dark toggle, so one URL shows both modes.
 
-To iterate, call `theme` again with the changed tokens, fonts or style. The sample restyles on reload, so there is no need to redeploy it.
+To iterate, call `set_theme` again with the changed tokens, fonts or style. The sample restyles on reload, so there is no need to redeploy it.
 
 ## 5. Hand over
 

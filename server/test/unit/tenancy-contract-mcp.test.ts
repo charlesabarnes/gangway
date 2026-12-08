@@ -73,20 +73,30 @@ const TOOLS: Record<string, (v: Org) => Aim[]> = {
   logs: (v) => each(v, (preview) => ({ preview })),
   destroy: (v) => each(v, (preview) => ({ preview })),
   extend: (v) => each(v, (preview) => ({ preview, by: "1d" })),
-  share: (v) => each(v, (preview) => ({ preview })),
+  share: (v) => each(v, (preview) => ({ preview, action: "start" })),
   deploy: (v) => each(v, (preview) => ({ preview, files: { "index.html": "<h1>mine</h1>" } })),
   domains: (v) => [
     ...each(v, (preview) => ({ target: { preview } })),
     { args: { target: { project: v.holds.project!.slug } }, refused: true },
     { args: { target: { org: true } }, refused: false },
+  ],
+  set_domains: (v) => [
+    ...each(v, (preview) => ({ target: { preview }, use: null })),
+    { args: { target: { project: v.holds.project!.slug }, use: null }, refused: true },
     { args: { claim: v.holds.domain!.name, target: { org: true } }, refused: false },
   ],
   secrets: (v) => [
+    { args: { target: { project: v.holds.project!.slug } }, refused: true },
+    ...each(v, (preview) => ({ target: { preview } })),
+  ],
+  set_secrets: (v) => [
     { args: { target: { project: v.holds.project!.slug }, set: { X: "1" } }, refused: true },
     ...each(v, (preview) => ({ target: { preview }, set: { X: "1" } })),
   ],
-  project: (v) => [{ args: { repository: v.holds.project!.repository }, refused: true }],
-  theme: (v) =>
+  project: (v) => [{ args: { repository: v.holds.project!.repository }, refused: false }],
+  connect_project: (v) => [{ args: { repository: v.holds.project!.repository }, refused: true }],
+  theme: (v) => (v.holds.theme ? [{ args: { id: v.holds.theme }, refused: true }] : []),
+  set_theme: (v) =>
     v.holds.theme ? [{ args: { id: v.holds.theme, name: "Taken" }, refused: true }] : [],
 };
 

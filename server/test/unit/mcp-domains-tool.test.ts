@@ -8,7 +8,7 @@ describe("the domains tool", () => {
   test("lists what a preview uses and may use", async () => {
     const s = setupTools();
     await s.deployed("shop");
-    const out = await s.tools.domains(s.scope(), { target: { preview: "shop" } });
+    const out = s.tools.domains(s.scope(), { target: { preview: "shop" } });
     expect(out).toContain("named under: preview.localhost");
     expect(out).toContain("available: preview.localhost, alt.localhost");
     expect(out).toContain("claimed: none");
@@ -17,7 +17,7 @@ describe("the domains tool", () => {
   test("choosing a domain says the preview moves on its next rebuild", async () => {
     const s = setupTools();
     await s.deployed("shop");
-    const out = await s.tools.domains(s.scope(), {
+    const out = await s.tools.setDomains(s.scope(), {
       target: { preview: "shop" },
       use: "alt.localhost",
     });
@@ -34,7 +34,7 @@ describe("the domains tool", () => {
     const p = await s.deployed("shop");
     s.projects.create({ orgId: HOME_ORG_ID, id: "p1", name: "web", slug: "web" });
     s.db.run("UPDATE previews SET project_id = 'p1' WHERE id = $id", { id: p.id });
-    const out = await s.tools.domains(s.scope(), {
+    const out = await s.tools.setDomains(s.scope(), {
       target: { project: "web" },
       production: "shop",
     });
@@ -46,7 +46,7 @@ describe("the domains tool", () => {
   test("a claim answers with the records to set, and check makes it active", async () => {
     const s = setupTools();
     s.projects.create({ orgId: HOME_ORG_ID, id: "p1", name: "web", slug: "web" });
-    const out = await s.tools.domains(s.scope(), {
+    const out = await s.tools.setDomains(s.scope(), {
       target: { project: "web" },
       claim: "*.previews.client.com",
     });
@@ -56,7 +56,10 @@ describe("the domains tool", () => {
     expect(out).toContain("CNAME *.previews.client.com -> preview.localhost");
 
     s.dns.cname.set("_acme-challenge.previews.client.com", cname);
-    const checked = await s.tools.domains(s.scope(), { target: { project: "web" }, check: true });
+    const checked = await s.tools.setDomains(s.scope(), {
+      target: { project: "web" },
+      check: true,
+    });
     expect(checked).toContain("*.previews.client.com: active; DNS does not send it here yet");
     expect(s.registry.availableTo("p1")).toContain("previews.client.com");
   });
@@ -66,30 +69,30 @@ describe("the domains tool", () => {
     const p = await s.deployed("shop");
     const agent = tokenActor("t-deploy", ["deploy"], HOME_ORG_ID);
     const asked = { target: { preview: "shop" }, use: "alt.localhost", check: true } as const;
-    await expect(s.tools.domains(s.scope(agent), asked)).rejects.toThrow("someone else");
+    await expect(s.tools.setDomains(s.scope(agent), asked)).rejects.toThrow("someone else");
     expect(s.ctx.previews.get(p.id)!.domain).toBeNull();
     await expect(
-      s.tools.domains(s.scope(agent), { target: { org: true }, check: true }),
+      s.tools.setDomains(s.scope(agent), { target: { org: true }, check: true }),
     ).rejects.toThrow("domains.manage");
   });
 
   test("a suspended org lists and gives up its domains, and changes nothing else", async () => {
     const s = setupTools();
     const org = { target: { org: true } } as const;
-    await s.tools.domains(s.scope(), { ...org, claim: "*.old.example" });
+    await s.tools.setDomains(s.scope(), { ...org, claim: "*.old.example" });
     s.ctx.blocks = new Blocks();
     s.ctx.blocks.suspend(HOME_ORG_ID, []);
-    expect(await s.tools.domains(s.scope(), org)).toContain("old.example");
-    expect(() => s.tools.domains(s.scope(), { ...org, claim: "*.new.example" })).toThrow(
+    expect(s.tools.domains(s.scope(), org)).toContain("old.example");
+    expect(() => s.tools.setDomains(s.scope(), { ...org, claim: "*.new.example" })).toThrow(
       /suspended/,
     );
-    expect(() => s.tools.domains(s.scope(), { ...org, check: true })).toThrow(/suspended/);
-    expect(await s.tools.domains(s.scope(), { ...org, remove: "old.example" })).not.toContain(
+    expect(() => s.tools.setDomains(s.scope(), { ...org, check: true })).toThrow(/suspended/);
+    expect(await s.tools.setDomains(s.scope(), { ...org, remove: "old.example" })).not.toContain(
       "*.old.example",
     );
     expect(s.tools.secrets(s.scope(), org)).toContain("secrets");
-    expect(() => s.tools.secrets(s.scope(), { ...org, set: { A: "1" } })).toThrow(/suspended/);
-    expect(s.tools.secrets(s.scope(), { ...org, unset: ["A"] })).toContain("secrets");
+    expect(() => s.tools.setSecrets(s.scope(), { ...org, set: { A: "1" } })).toThrow(/suspended/);
+    expect(s.tools.setSecrets(s.scope(), { ...org, unset: ["A"] })).toContain("secrets");
 
     s.projects.create({
       orgId: HOME_ORG_ID,
@@ -100,9 +103,26 @@ describe("the domains tool", () => {
       fullName: "acme/web",
     });
     expect(s.tools.project(s.scope(), { repository: "acme/web" })).toContain("already connected");
-    expect(() => s.tools.project(s.scope(), { repository: "acme/new" })).toThrow(/suspended/);
-    expect(() => s.tools.project(s.scope(), { repository: "acme/web", branch: "main" })).toThrow(
+    expect(s.tools.connectProject(s.scope(), { repository: "acme/web" })).toContain(
+      "already connected",
+    );
+    expect(() => s.tools.connectProject(s.scope(), { repository: "acme/new" })).toThrow(
       /suspended/,
+    );
+    expect(() =>
+      s.tools.connectProject(s.scope(), { repository: "acme/web", branch: "main" }),
+    ).toThrow(/suspended/);
+  });
+
+  test("the read tool changes nothing, and the write tool refuses a call with no change", async () => {
+    const s = setupTools();
+    await s.deployed("shop");
+    const before = s.audit.page({ limit: 50 }).entries.length;
+    s.tools.domains(s.scope(), { target: { preview: "shop" } });
+    s.tools.domains(s.scope(), { target: { org: true } });
+    expect(s.audit.page({ limit: 50 }).entries).toHaveLength(before);
+    await expect(s.tools.setDomains(s.scope(), { target: { org: true } })).rejects.toThrow(
+      "nothing to change",
     );
   });
 
@@ -110,7 +130,7 @@ describe("the domains tool", () => {
     const s = setupTools();
     const agent = tokenActor("t-deploy", ["deploy"], HOME_ORG_ID);
     const out = await s.tools
-      .domains(s.scope(agent), { target: { org: true }, claim: "x.example" })
+      .setDomains(s.scope(agent), { target: { org: true }, claim: "x.example" })
       .catch((e: Error) => e.message);
     expect(String(out)).toContain("domains.manage");
   });

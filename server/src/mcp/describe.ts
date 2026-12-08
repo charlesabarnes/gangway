@@ -59,6 +59,13 @@ export function localNote(ctx: PreviewContext, p: Preview): string {
   return `\nThis URL works only on the machine gangway runs on${how}.`;
 }
 
+export function shareNote(ctx: PreviewContext, p: Preview): string {
+  const share = ctx.shares?.get(p.id);
+  return share
+    ? `\nShared publicly at ${share.url}/ until ${new Date(share.expiresAt).toISOString()}.`
+    : "";
+}
+
 /** The domain it will be named under once rebuilt, when that is not where it is now. */
 function movingTo(ctx: PreviewContext, p: Preview): string | null {
   const now = ctx.table.forPreview(p.id)[0]?.hostname;

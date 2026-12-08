@@ -31,7 +31,7 @@ A claim asks for two DNS records at the domain's provider:
 gangway checks every minute. With `GANGWAY_TLS_MODE=acme` and a Cloudflare token for the base
 domain's zone, it then gets a certificate for the name and serves it by SNI, one certificate per
 domain. A repository or preview picks its domain from those it may use; a preview moves when it is
-next deployed or rebuilt. Agents can do all of this with the `domains` tool.
+next deployed or rebuilt. Agents can do all of this with the `set_domains` tool; `domains` lists what is set.
 
 ## Behind a reverse proxy
 

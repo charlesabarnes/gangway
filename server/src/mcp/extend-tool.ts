@@ -35,7 +35,12 @@ export const EXTEND_TOOL = {
   description:
     "Keep a preview longer than its TTL (by), or change when it sleeps for want of requests (idle), or both. Use it when the user wants a preview kept, or kept awake; status shows when each one expires.",
   inputSchema: plain(ExtendArgs),
-  annotations: { destructiveHint: false, idempotentHint: false },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
 };
 
 export function extend(d: ToolDeps, actor: Actor, args: ExtendArgs): string {

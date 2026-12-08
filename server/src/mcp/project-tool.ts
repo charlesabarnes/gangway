@@ -9,7 +9,7 @@ import {
   workflowFor,
 } from "../projects/workflow.ts";
 import type { ToolDeps } from "./tool-deps.ts";
-import type { ProjectArgs } from "./setup-tool-specs.ts";
+import type { ProjectArgs, ProjectLookupArgs } from "./setup-tool-specs.ts";
 
 function repoName(repository: string): string {
   const [, name] = repository.split("/");
@@ -17,6 +17,29 @@ function repoName(repository: string): string {
     throw unprocessable("repository: owner/name");
   }
   return name;
+}
+
+/** Whether a repository is connected, with the files that send it here. Changes nothing. */
+export function lookUpProject(d: ToolDeps, args: ProjectLookupArgs): string {
+  const p = d.projects;
+  if (!p) {
+    throw notFound("projects are not available on this server");
+  }
+  const project = p.repo.getByFullName("github", args.repository);
+  if (!project) {
+    return `${args.repository} is not connected to gangway. The connect_project tool connects it.`;
+  }
+  const lines = [prPreviews(p.apiOrigin(), project, { ...args, existed: true })];
+  const deployBranch = project.deployBranch;
+  if (deployBranch) {
+    lines.push(
+      "",
+      `Every push to ${deployBranch} deploys as its production preview at ${project.slug}.`,
+      `--- ${PUSH_WORKFLOW_PATH_IN_REPO}`,
+      pushWorkflowFor({ ...project, deployBranch }, p.apiOrigin()).trimEnd(),
+    );
+  }
+  return lines.join("\n");
 }
 
 /** Find or make the repository's workflow project and hand back the file that previews its PRs. */
@@ -42,13 +65,19 @@ export function connectProject(d: ToolDeps, actor: Actor, args: ProjectArgs): st
       existed: existing !== undefined,
     });
   }
+  return prPreviews(p.apiOrigin(), project, { ...args, existed: existing !== undefined });
+}
+
+type Asked = { repository: string; port?: number | undefined; existed: boolean };
+
+function prPreviews(apiOrigin: string, project: Project, args: Asked): string {
   if (project.prTrigger === "webhook") {
     return `${args.repository} is project "${project.slug}", which the gangway GitHub App already previews: every pull request gets a preview with no workflow. Nothing to add to the repository.`;
   }
 
   const port = args.port ?? 3000;
   const lines = [
-    `${args.repository} is project "${project.slug}" (${existing ? "already connected" : "created now"}); its pull requests are previewed at ${project.slug}-pr-<n>.`,
+    `${args.repository} is project "${project.slug}" (${args.existed ? "already connected" : "created now"}); its pull requests are previewed at ${project.slug}-pr-<n>.`,
   ];
   if (!project.enabled) {
     const reason = project.disabledReason ? `: ${project.disabledReason}` : "";
@@ -62,7 +91,7 @@ export function connectProject(d: ToolDeps, actor: Actor, args: ProjectArgs): st
     "Pull requests from forks are skipped. Build-time secrets stay in GitHub (the file shows where); runtime secrets go on the project's Secrets page in gangway.",
     "",
     `--- ${WORKFLOW_PATH_IN_REPO}`,
-    workflowFor(project, p.apiOrigin(), port).trimEnd(),
+    workflowFor(project, apiOrigin, port).trimEnd(),
   );
   return lines.join("\n");
 }

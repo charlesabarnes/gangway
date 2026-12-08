@@ -54,19 +54,25 @@ Pick `artifacts` for an agent you do not fully trust. A connected agent is liste
 
 ## What the agent gets
 
-| Tool      | Does                                                                |
-| --------- | ------------------------------------------------------------------- |
-| `deploy`  | deploys files, a folder or a template; returns once the URL answers |
-| `status`  | a preview's state and URLs                                          |
-| `logs`    | build and runtime logs                                              |
-| `extend`  | pushes a preview's expiry out, or changes when it sleeps            |
-| `share`   | a public link for a preview, through a tunnel                       |
-| `destroy` | removes a preview                                                   |
-| `catalog` | the artifact templates: documents, decks, canvases                  |
-| `theme`   | creates or changes an artifact theme                                |
-| `project` | connects a repository for pull-request previews                     |
-| `secrets` | sets secrets on a preview or repository                             |
-| `domains` | picks and claims domains                                            |
+Each tool either reads or changes, never both, so a client can ask before the ones that change.
+
+| Tool              | Kind    | Does                                                                |
+| ----------------- | ------- | ------------------------------------------------------------------- |
+| `status`          | reads   | a preview's state, URLs and public link, or every live preview      |
+| `logs`            | reads   | build and runtime logs                                              |
+| `catalog`         | reads   | the artifact templates: documents, decks, canvases                  |
+| `theme`           | reads   | the artifact themes, or one as stored                               |
+| `project`         | reads   | whether a repository is connected, and its workflow files           |
+| `secrets`         | reads   | the names of the secrets on a preview or repository, never values   |
+| `domains`         | reads   | the domains in use, available and claimed                           |
+| `deploy`          | changes | deploys files, a folder or a template; returns once the URL answers |
+| `extend`          | changes | pushes a preview's expiry out, or changes when it sleeps            |
+| `share`           | changes | starts or stops a public link for a preview, through a tunnel       |
+| `destroy`         | changes | removes a preview                                                   |
+| `set_theme`       | changes | creates or changes an artifact theme                                |
+| `connect_project` | changes | connects a repository for pull-request previews or a branch deploy  |
+| `set_secrets`     | changes | sets and removes secrets on a preview or repository                 |
+| `set_domains`     | changes | picks, claims and gives up domains                                  |
 
 `deploy` is idempotent. The Claude Code plugin adds skills on top: `/gangway:generate-artifact`
 builds something and ships it to a URL you can keep iterating on, `/gangway:deploy-once` puts the

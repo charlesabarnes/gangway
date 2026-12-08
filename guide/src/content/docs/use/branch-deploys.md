@@ -71,4 +71,4 @@ workflow's. gangway's own tokens still need a listed network. See
 :::
 
 An agent can set this up too: in Claude Code, ask `/gangway:setup-pr-previews` for a branch deploy
-of `main`. The MCP `project` tool takes the branch and answers with the workflow.
+of `main`. The MCP `connect_project` tool takes the branch and answers with the workflow.
