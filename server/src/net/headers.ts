@@ -63,9 +63,34 @@ export function buildUpstreamHeaders(req: Request, ctx: ForwardContext): Headers
   return h;
 }
 
-export function buildResponseHeaders(src: Headers, opts: { unlisted: boolean }): Headers {
+// A Domain that spans other previews would let one preview plant a cookie on another.
+export function hostOnlyCookie(cookie: string, shared: readonly string[]): string {
+  const parts = cookie.split(";");
+  const kept = parts.filter((part, i) => {
+    const [name = "", value = ""] = part.split("=");
+    if (i === 0 || name.trim().toLowerCase() !== "domain") {
+      return true;
+    }
+    const domain = value.trim().toLowerCase().replace(/^\./, "").replace(/\.$/, "");
+    return !shared.some((s) => s === domain || s.endsWith(`.${domain}`));
+  });
+  return kept.join(";");
+}
+
+export function buildResponseHeaders(
+  src: Headers,
+  opts: { unlisted: boolean; sharedDomains?: (() => readonly string[]) | undefined },
+): Headers {
   const out = new Headers(src);
   stripHopByHop(out);
+  const cookies = out.getSetCookie();
+  if (opts.sharedDomains && cookies.some((c) => /;\s*domain\s*=/i.test(c))) {
+    const shared = opts.sharedDomains();
+    out.delete("set-cookie");
+    for (const c of cookies) {
+      out.append("set-cookie", hostOnlyCookie(c, shared));
+    }
+  }
   if (opts.unlisted) {
     out.set("x-robots-tag", "noindex, nofollow");
   }

@@ -76,7 +76,15 @@ export async function boot(config: Config, o: BootOverrides = {}): Promise<Runni
   const certs = await resolveCertificates(core, o.acme);
   const surfaceEnabled = surfaceEnabledBy(core.settings);
   const { hooks } = forge;
-  const network = startNetwork({ ...core, ctx, surfaceEnabled, http, hooks, bundle: certs.bundle });
+  const network = startNetwork({
+    ...core,
+    ctx,
+    surfaceEnabled,
+    http,
+    hooks,
+    bundle: certs.bundle,
+    sharedByOrgs: () => core.repos.orgs.shared(),
+  });
 
   const reconciling = startReconciler(core, ctx, o.clients ?? dockerClients);
   const { reconciler, reconciled } = reconciling;

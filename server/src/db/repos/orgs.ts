@@ -78,6 +78,10 @@ export class OrgsRepo {
     return (this.#db.query("SELECT * FROM orgs ORDER BY created_at, id") as OrgRow[]).map(toOrg);
   }
 
+  shared(): boolean {
+    return this.#db.get("SELECT 1 AS n FROM orgs LIMIT 1 OFFSET 1") !== undefined;
+  }
+
   setState(id: string, state: OrgState): void {
     this.#db.run(
       `UPDATE orgs SET state = $state, updated_at = max(updated_at + 1, $now)

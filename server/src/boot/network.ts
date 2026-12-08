@@ -39,6 +39,7 @@ export type NetworkDeps = {
   logger: Logger;
   baseDomain: () => string;
   settings: Settings;
+  sharedByOrgs?: (() => boolean) | undefined;
 };
 
 export type Network = {
@@ -256,7 +257,9 @@ function siteFor({ ctx, settings }: NetworkDeps): NonNullable<DispatchDeps["site
   };
 }
 
-function upstreamFor({ ctx, config }: NetworkDeps): PerHostUpstream {
+function upstreamFor({ ctx, config, sharedByOrgs }: NetworkDeps): PerHostUpstream {
+  const sharedDomains = () =>
+    sharedByOrgs?.() ? (ctx.domains?.wildcards() ?? [ctx.previewDomain()]) : [];
   return new PerHostUpstream((hostId) => {
     const host = ctx.hosts.get(hostId);
     return host
@@ -265,6 +268,7 @@ function upstreamFor({ ctx, config }: NetworkDeps): PerHostUpstream {
           limits: DEFAULT_LIMITS,
           timeoutMs: config.upstreamTimeoutMs,
           publicPort: config.publicPort,
+          sharedDomains,
         })
       : null;
   });
