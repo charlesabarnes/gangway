@@ -29,12 +29,27 @@ export function lookUpProject(d: ToolDeps, args: ProjectLookupArgs): string {
   if (!project) {
     return `${args.repository} is not connected to gangway. The connect_project tool connects it.`;
   }
-  const lines = [prPreviews(p.apiOrigin(), project, { ...args, existed: true })];
+  if (project.prTrigger === "webhook") {
+    return prPreviews(p.apiOrigin(), project, { ...args, existed: true });
+  }
+  const lines = [
+    `${args.repository} is project "${project.slug}" (already connected). gangway does not see whether the files below are in the repository: they are what it would generate.`,
+    `With ${WORKFLOW_PATH_IN_REPO} in place, its pull requests are previewed at ${project.slug}-pr-<n>.`,
+  ];
+  if (!project.enabled) {
+    const reason = project.disabledReason ? `: ${project.disabledReason}` : "";
+    lines.push(`It is disabled${reason}.`);
+  }
+  lines.push(
+    "",
+    `--- ${WORKFLOW_PATH_IN_REPO}`,
+    workflowFor(project, p.apiOrigin(), args.port ?? 3000).trimEnd(),
+  );
   const deployBranch = project.deployBranch;
   if (deployBranch) {
     lines.push(
       "",
-      `Every push to ${deployBranch} deploys as its production preview at ${project.slug}.`,
+      `Its deploy branch is ${deployBranch}: with ${PUSH_WORKFLOW_PATH_IN_REPO} in place, every push to it deploys as the production preview at ${project.slug}.`,
       `--- ${PUSH_WORKFLOW_PATH_IN_REPO}`,
       pushWorkflowFor({ ...project, deployBranch }, p.apiOrigin()).trimEnd(),
     );

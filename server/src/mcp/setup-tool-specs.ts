@@ -52,7 +52,7 @@ export type ProjectLookupArgs = z.infer<typeof ProjectLookupArgs>;
 export const PROJECT_TOOL = {
   title: "Look up a repository's project",
   description:
-    "Whether a GitHub repository is connected to gangway and, when it is, its project, the branch it deploys and the GitHub Actions workflow files that send it here. Changes nothing. Needs the projects scope.",
+    "Whether a GitHub repository is connected to gangway and, when it is, its project, the branch it deploys and the GitHub Actions workflow files gangway would generate for it. It reads gangway's record only, not the repository. Changes nothing. Needs the projects scope.",
   inputSchema: plain(ProjectLookupArgs),
   annotations: { readOnlyHint: true, openWorldHint: false },
 };

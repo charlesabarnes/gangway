@@ -126,7 +126,9 @@ describe("the project tool", () => {
     expect(out).toContain('acme/shop is project "shop" (already connected)');
     expect(out).toContain("--- .github/workflows/gangway-preview.yml");
     expect(out).toContain('PORT: "8080"');
-    expect(out).toContain("Every push to main deploys as its production preview at shop.");
+    expect(out).toContain("gangway does not see whether the files below are in the repository");
+    expect(out).toContain("Its deploy branch is main: with .github/workflows/gangway-deploy.yml");
+    expect(out).not.toContain("Commit the file below");
     expect(out).toContain("--- .github/workflows/gangway-deploy.yml");
     expect(s.audit.page({ limit: 10 }).entries).toHaveLength(audited);
   });
