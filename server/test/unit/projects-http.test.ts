@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { HOME_ORG_ID } from "../../src/db/repos/orgs.ts";
 import { registryOf } from "../../src/projects/pulls.ts";
 import { workflowFor } from "../../src/projects/workflow.ts";
+import { checkTrigger } from "../../src/projects/create.ts";
 import { IMAGE, make, SHA, wf } from "../helpers/projects-http.ts";
 import { tarball } from "../helpers/runtimes-fixtures.ts";
 
@@ -49,6 +50,19 @@ describe("/v1/projects", () => {
       fullName: "acme/web-app",
     });
     expect((await t.call("/v1/projects", { method: "POST", json })).status).toBe(status);
+  });
+
+  test("only the home org, whose GitHub App it is, may take pull requests from the App", () => {
+    const actor = (orgId: string) => ({ orgId }) as Parameters<typeof checkTrigger>[0];
+    expect(() => checkTrigger(actor("01TENANTORG000000000000000"), "webhook")).toThrow("home org");
+    expect(() => checkTrigger(actor("01TENANTORG000000000000000"), "workflow")).not.toThrow();
+    expect(() => checkTrigger(actor(HOME_ORG_ID), "webhook")).not.toThrow();
+  });
+
+  test("a name with a line break is refused", async () => {
+    const t = make();
+    const res = await t.call("/v1/projects", { method: "POST", json: { name: "x\njobs: {}" } });
+    expect(res.status).toBe(422);
   });
 
   test("edits by id or slug, changes or removes the repository, and deletes", async () => {
@@ -114,6 +128,8 @@ describe("/v1/projects", () => {
     expect(yaml).toContain("id-token: write");
     expect(yaml).not.toMatch(/__[A-Z]+__/);
     expect(workflowFor({ name: "x", slug: "x" }, "https://a")).toContain('PORT: "3000"');
+    const injected = workflowFor({ name: "x\njobs: {}", slug: "x" }, "https://a");
+    expect(injected.split("\n")[0]).toContain("x jobs: {}");
   });
 });
 

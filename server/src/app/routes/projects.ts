@@ -17,6 +17,7 @@ import {
   auditFields,
   checkRepository,
   checkTemplate,
+  checkTrigger,
   createProject,
 } from "../../projects/create.ts";
 import { readJson } from "../problem.ts";
@@ -144,6 +145,7 @@ function checkPatch(
     throw unprocessable(`ttl ${JSON.stringify(patch.ttl)} is not a duration like 12h or 7d`);
   }
   checkTemplate(d, patch.templateId);
+  checkTrigger(actor, patch.prTrigger);
   if (patch.watermark !== undefined && !can(actor, "previews.watermark")) {
     throw forbidden('switching the gangway watermark needs "previews.watermark"');
   }

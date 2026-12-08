@@ -1,4 +1,5 @@
 import type { Clearance, RepoProject, Preview } from "@gangway/shared/domain";
+import { HOME_ORG_ID } from "../db/repos/orgs.ts";
 import { slugify } from "@gangway/shared/hostname";
 import { forgeActor, type Actor } from "../auth/actor.ts";
 import { AppError } from "../errors.ts";
@@ -57,6 +58,9 @@ export class PrPreviews {
   projectFor(fr: ForgeRepo): RepoProject | string {
     const existing = this.#d.repos.getByFullName(fr.forge, fr.fullName);
     if (!existing) {
+      return `${fr.fullName} is not a gangway project; create one to preview its pull requests`;
+    }
+    if (existing.orgId !== HOME_ORG_ID) {
       return `${fr.fullName} is not a gangway project; create one to preview its pull requests`;
     }
     if (existing.prTrigger !== "webhook") {

@@ -4,6 +4,7 @@ import { DomainNameSchema } from "@gangway/shared/domains-api";
 import { can, type Actor } from "../auth/actor.ts";
 import {
   checkDomain,
+  assertMayManage,
   claimDomain,
   domainsOf,
   removeDomain,
@@ -196,6 +197,7 @@ export async function manageDomains(d: ToolDeps, actor: Actor, args: DomainsArgs
     notes.push(`production is now ${args.production ?? "none"}`);
   }
   if (args.check) {
+    assertMayManage(c, actor, t.kind, t.kind === "preview" ? t.preview.id : null);
     for (const v of domainsOf(c, t)) {
       await checkDomain(c, v, actor);
     }

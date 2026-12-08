@@ -272,9 +272,15 @@ export const RepositorySchema = z
   .trim()
   .regex(/^[\w.-]+\/[\w.-]+$/, "a repository is owner/name");
 const prTrigger = z.enum(["workflow", "webhook"]);
+const ProjectNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .regex(/^[^\p{Cc}\u2028\u2029]+$/u, "a name is one line, without control characters");
 
 export const ProjectCreateSchema = z.strictObject({
-  name: z.string().trim().min(1).max(64),
+  name: ProjectNameSchema,
   slug: ProjectSlugSchema.optional(),
   repository: RepositorySchema.optional(),
   prTrigger: prTrigger.optional(),
@@ -325,7 +331,7 @@ export const DeployHostSchema = z
   .or(DomainNameSchema);
 
 export const ProjectPatchSchema = z.strictObject({
-  name: z.string().trim().min(1).max(64).optional(),
+  name: ProjectNameSchema.optional(),
   repository: RepositorySchema.nullable().optional(),
   prTrigger: prTrigger.optional(),
   slug: ProjectSlugSchema.optional(),

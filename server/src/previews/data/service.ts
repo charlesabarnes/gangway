@@ -229,7 +229,7 @@ export class DataBrowser {
       this.#busy.delete(previewId);
       await rm(cwd, { recursive: true, force: true });
       // Not named key: redact() hides a field of that name.
-      if (kind === "query" || kind === "rows") {
+      if (kind !== "tables") {
         ctx.audit.record(actor, "preview.data.query", previewId, {
           new: {
             addon,
