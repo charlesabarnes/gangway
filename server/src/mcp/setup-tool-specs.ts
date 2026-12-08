@@ -1,6 +1,11 @@
 // The specs of the tools that set things up rather than deploy: projects, themes and secrets.
 import { z } from "zod";
-import { BranchNameSchema, ProjectSlugSchema, RepositorySchema } from "@gangway/shared/api";
+import {
+  BranchNameSchema,
+  ProjectNameSchema,
+  ProjectSlugSchema,
+  RepositorySchema,
+} from "@gangway/shared/api";
 import {
   THEME_FONTS,
   THEME_TOKENS,
@@ -26,13 +31,9 @@ export const ProjectArgs = z.object({
     .max(65535)
     .optional()
     .describe("The port the repository's image listens on, default 3000."),
-  name: z
-    .string()
-    .trim()
-    .min(1)
-    .max(64)
-    .optional()
-    .describe("What gangway calls the project when it is new. Defaults to the repository's name."),
+  name: ProjectNameSchema.optional().describe(
+    "What gangway calls the project when it is new. Defaults to the repository's name.",
+  ),
   slug: ProjectSlugSchema.optional().describe(
     "The hostname stem of its previews (<slug>-pr-<n>) when it is new; derived from the name.",
   ),

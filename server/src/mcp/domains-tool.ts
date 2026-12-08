@@ -4,6 +4,7 @@ import { DomainNameSchema } from "@gangway/shared/domains-api";
 import { can, type Actor } from "../auth/actor.ts";
 import {
   checkDomain,
+  assertMayManage,
   claimDomain,
   domainsOf,
   removeDomain,
@@ -171,6 +172,9 @@ export async function manageDomains(d: ToolDeps, actor: Actor, args: DomainsArgs
   const c = claimDeps(d);
   const t = targetOf(d, actor, args.target);
   const notes: string[] = [];
+  if (args.check) {
+    assertMayManage(c, actor, t.kind, t.kind === "preview" ? t.preview.id : null);
+  }
   if (args.claim !== undefined) {
     const wildcard = args.claim.startsWith("*.");
     const name = DomainNameSchema.parse(wildcard ? args.claim.slice(2) : args.claim);

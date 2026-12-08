@@ -229,12 +229,12 @@ export class DataBrowser {
       this.#busy.delete(previewId);
       await rm(cwd, { recursive: true, force: true });
       // Not named key: redact() hides a field of that name.
-      if (kind === "query" || kind === "rows") {
+      if (kind !== "tables") {
         ctx.audit.record(actor, "preview.data.query", previewId, {
           new: {
             addon,
             kind,
-            text: auditText(addon, text).slice(0, 2_048),
+            text: auditText(addon, text, kind).slice(0, 2_048),
             write,
             outcome: x.outcome,
             rows: result?.rows.length ?? 0,
@@ -249,12 +249,13 @@ export class DataBrowser {
 /**
  * What the audit log keeps of a statement: its shape, not its values. A query can carry
  * passwords or personal data in its literals, so SQL strings and numbers become ?, and a Redis
- * command keeps only its name and key.
+ * command keeps only its name, with its key when someone typed it.
  */
-export function auditText(addon: AddonId, text: string): string {
+export function auditText(addon: AddonId, text: string, kind = "query"): string {
   if (addon === "redis") {
     const [cmd = "", key, ...rest] = text.trim().split(/\s+/);
-    return [cmd, key, ...rest.map(() => "?")].filter((w) => w !== undefined).join(" ");
+    const shown = kind === "query" ? key : key && "?";
+    return [cmd, shown, ...rest.map(() => "?")].filter((w) => w !== undefined).join(" ");
   }
   return text
     .replace(/\$([A-Za-z_]\w*)?\$[\s\S]*?\$\1\$/g, "?")

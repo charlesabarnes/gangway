@@ -172,6 +172,8 @@ describe("the service", () => {
     );
     expect(auditText("redis", "SET session:42 s3cr3t EX 60")).toBe("SET session:42 ? ? ?");
     expect(auditText("redis", "KEYS *")).toBe("KEYS *");
+    expect(auditText("redis", 'GET "session:42"', "key")).toBe("GET ?");
+    expect(auditText("redis", "TYPE", "key")).toBe("TYPE");
   });
 
   test("rows only for a table the database listed", async () => {

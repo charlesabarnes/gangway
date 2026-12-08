@@ -8,12 +8,14 @@ import { AppError, conflict, notFound, unprocessable } from "../errors.ts";
 const UPLOAD_TTL_MS = 15 * 60_000;
 export const MAX_UPLOAD_BYTES = 256 * 1024 * 1024;
 const MAX_PER_OWNER = 10;
+const MAX_PER_ORG = 25;
 const MAX_PENDING = 100;
 const ID = /^[A-Za-z0-9_-]{43}$/;
 
 type Slot = {
   id: string;
   owner: string;
+  orgId: string;
   expiresAt: number;
   state: "waiting" | "receiving" | "received" | "taken";
   bytes: number;
@@ -82,6 +84,15 @@ export class Uploads {
         `${MAX_PER_OWNER} uploads are already waiting for this credential; use or let them expire (${UPLOAD_TTL_MS / 60_000} min)`,
       );
     }
+    const orgs = [...this.#slots.values()].filter(
+      (s) => s.orgId === actor.orgId && s.state !== "taken",
+    ).length;
+    if (orgs >= MAX_PER_ORG) {
+      throw new AppError(
+        "rate_limited",
+        `${MAX_PER_ORG} uploads are already waiting for this org; use or let them expire (${UPLOAD_TTL_MS / 60_000} min)`,
+      );
+    }
     if (this.#slots.size >= MAX_PENDING) {
       throw new AppError(
         "rate_limited",
@@ -92,6 +103,7 @@ export class Uploads {
     const slot: Slot = {
       id,
       owner,
+      orgId: actor.orgId,
       expiresAt: this.#now() + UPLOAD_TTL_MS,
       state: "waiting",
       bytes: 0,

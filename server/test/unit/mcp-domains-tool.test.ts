@@ -60,6 +60,18 @@ describe("the domains tool", () => {
     expect(s.registry.availableTo("p1")).toContain("previews.client.com");
   });
 
+  test("a check the caller may not make is refused before anything else changes", async () => {
+    const s = setupTools();
+    const p = await s.deployed("shop");
+    const agent = tokenActor("t-deploy", ["deploy"], HOME_ORG_ID);
+    const asked = { target: { preview: "shop" }, use: "alt.localhost", check: true } as const;
+    await expect(s.tools.domains(s.scope(agent), asked)).rejects.toThrow("someone else");
+    expect(s.ctx.previews.get(p.id)!.domain).toBeNull();
+    await expect(
+      s.tools.domains(s.scope(agent), { target: { org: true }, check: true }),
+    ).rejects.toThrow("domains.manage");
+  });
+
   test("a deploy agent may choose a preview's domain, not claim the server's", async () => {
     const s = setupTools();
     const agent = tokenActor("t-deploy", ["deploy"], HOME_ORG_ID);

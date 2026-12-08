@@ -6,7 +6,8 @@ import type { AuditSink } from "../audit/audit.ts";
 import type { Actor } from "../auth/actor.ts";
 import type { ProjectsRepo } from "../db/repos/projects.ts";
 import type { TemplatesRepo } from "../db/repos/templates.ts";
-import { conflict, unprocessable } from "../errors.ts";
+import { conflict, forbidden, unprocessable } from "../errors.ts";
+import { HOME_ORG_ID } from "../db/repos/orgs.ts";
 import { trimEndChar } from "../util/text.ts";
 import { ulid } from "../util/ulid.ts";
 import { acrossOrgs } from "../tenancy/scope.ts";
@@ -37,6 +38,15 @@ export function checkRepository(projects: ProjectsRepo, full: string, self?: str
   throw conflict(`${full} is already project "${taken.slug}"`, { takenBy: taken.slug });
 }
 
+// The GitHub App is the home org's: its token must never act for an org that only named a repo.
+export function checkTrigger(actor: Actor, prTrigger: string | undefined): void {
+  if (prTrigger === "webhook" && actor.orgId !== HOME_ORG_ID) {
+    throw forbidden(
+      "the server's GitHub App belongs to its home org; use the workflow trigger for this repository",
+    );
+  }
+}
+
 export function createProject(
   d: CreateProjectDeps,
   actor: Actor,
@@ -50,6 +60,7 @@ export function createProject(
   if (acrossOrgs(() => projects.getBySlug(slug))) {
     throw conflict(`slug "${slug}" is taken`, { slug });
   }
+  checkTrigger(actor, req.prTrigger);
   if (req.repository) {
     checkRepository(projects, req.repository);
   }
