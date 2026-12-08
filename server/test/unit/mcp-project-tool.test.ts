@@ -132,4 +132,24 @@ describe("the project tool", () => {
     expect(out).toContain("--- .github/workflows/gangway-deploy.yml");
     expect(s.audit.page({ limit: 10 }).entries).toHaveLength(audited);
   });
+
+  test("the read tool shows a GitHub App project's deploy branch, and that it is off", () => {
+    const s = setupTools();
+    s.projects.create({
+      orgId: HOME_ORG_ID,
+      id: "p1",
+      name: "shop",
+      slug: "shop",
+      forge: "github",
+      fullName: "acme/shop",
+      prTrigger: "webhook",
+    });
+    s.tools.connectProject(s.scope(CONNECTOR), { repository: "acme/shop", branch: "main" });
+    s.db.run("UPDATE projects SET enabled = 0 WHERE id = 'p1'");
+    const out = s.tools.project(s.scope(CONNECTOR), { repository: "acme/shop" });
+    expect(out).toContain("through the gangway GitHub App");
+    expect(out).toContain("It is disabled, so nothing deploys");
+    expect(out).not.toContain("gangway-preview.yml");
+    expect(out).toContain("--- .github/workflows/gangway-deploy.yml");
+  });
 });
