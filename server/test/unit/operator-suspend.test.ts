@@ -70,6 +70,8 @@ test("a suspended org's previews answer 410 and stay unchanged until resumed", a
   expect((await other("/v1/tokens", send("POST", { name: "t", scopes: ["read"] }))).status).toBe(
     403,
   );
+  const plan = send("POST", { paths: ["index.html"], files: {} });
+  expect((await other("/v1/runtimes/plan", plan)).status).toBe(200);
   // Members still read what they have.
   expect((await other(`/v1/previews/${site.id}`)).status).toBe(200);
 

@@ -104,16 +104,16 @@ export class Tools {
       this.#guard("catalog", () => this.catalog(scope, args.kind, args.template)),
     );
     s.registerTool("project", PROJECT_TOOL, (args) =>
-      this.#guard("project", () => this.#writing(scope, () => this.project(scope, args))),
+      this.#guard("project", () => this.project(scope, args)),
     );
     s.registerTool("theme", THEME_TOOL, (args) =>
-      this.#guard("theme", () => this.#writing(scope, () => this.theme(scope, args))),
+      this.#guard("theme", () => this.theme(scope, args)),
     );
     s.registerTool("secrets", SECRETS_TOOL, (args) =>
-      this.#guard("secrets", () => this.#writing(scope, () => this.secrets(scope, args))),
+      this.#guard("secrets", () => this.secrets(scope, args)),
     );
     s.registerTool("domains", DOMAINS_TOOL, (args) =>
-      this.#guard("domains", () => this.#writing(scope, () => this.domains(scope, args))),
+      this.#guard("domains", () => this.domains(scope, args)),
     );
     s.registerTool("share", SHARE_TOOL, (args) =>
       this.#guard("share", () => this.share(scope, args)),
@@ -145,9 +145,12 @@ export class Tools {
     return mayRebuild(actor, this.#d.ctx.previews.provenanceOf(id)) ? null : REDEPLOY_PERMISSION;
   }
 
-  #writing<T>(scope: CallScope, run: () => T): T {
-    admitWrite(this.#d.ctx, scope.actor.orgId);
-    return run();
+  // A suspended org still reads and gives things up, as it does over HTTP.
+  #admit(scope: CallScope, args: object, reads: readonly string[] = []): void {
+    const changes = Object.entries(args).some(([k, v]) => v !== undefined && !reads.includes(k));
+    if (changes) {
+      admitWrite(this.#d.ctx, scope.actor.orgId);
+    }
   }
 
   async #guard(tool: ToolName, run: () => string | Promise<string>): Promise<CallToolResult> {
@@ -201,6 +204,7 @@ export class Tools {
         "reconnect gangway (in Claude Code: /mcp, then re-authenticate) and grant the projects scope",
       );
     }
+    this.#admit(scope, args);
     return connectProject(this.#d, scope.actor, args);
   }
 
@@ -211,6 +215,7 @@ export class Tools {
         "reconnect gangway (in Claude Code: /mcp, then re-authenticate) and grant the themes scope",
       );
     }
+    this.#admit(scope, args, ["id"]);
     return saveTheme(this.#d, scope.actor, args);
   }
 
@@ -221,11 +226,13 @@ export class Tools {
         "reconnect gangway (in Claude Code: /mcp, then re-authenticate) and grant the secrets scope, choosing where it may set them",
       );
     }
+    this.#admit(scope, args, ["target"]);
     return setSecrets(this.#d, scope.actor, args);
   }
 
   domains(scope: CallScope, args: DomainsArgs): Promise<string> {
     need(scope.actor, ...TOOL_PERMISSIONS.domains);
+    this.#admit(scope, args, ["target", "remove"]);
     return manageDomains(this.#d, scope.actor, args);
   }
 

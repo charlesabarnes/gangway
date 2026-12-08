@@ -17,12 +17,15 @@ export type AuthDeps = {
   verifyToken: TokenVerifier;
   resolveSession?: ((secret: string) => Actor | null) | undefined;
   originFor?: ((host: string) => string) | undefined;
-  /** A suspended org's members read, destroy and sign out; nothing else. */
+  /** A suspended org's members read, plan, destroy and sign out; nothing else. */
   suspended?: ((orgId: string) => boolean) | undefined;
 };
 
 const SUSPENDED_MAY = (c: Context<AppEnv>) =>
-  SAFE.has(c.req.method) || c.req.method === "DELETE" || c.req.path.startsWith("/v1/auth/");
+  SAFE.has(c.req.method) ||
+  c.req.method === "DELETE" ||
+  c.req.path.startsWith("/v1/auth/") ||
+  c.req.path === "/v1/runtimes/plan";
 
 // A sibling preview is same-site, never same-origin. Bearer requests skip this: a page cannot send Authorization cross-origin without a preflight.
 export function isSameOrigin(

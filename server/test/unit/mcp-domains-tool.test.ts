@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { tokenActor } from "../../src/auth/actor.ts";
 import { setupTools } from "../helpers/mcp-tools.ts";
 import { HOME_ORG_ID } from "../../src/db/repos/orgs.ts";
+import { Blocks } from "../../src/tenancy/blocks.ts";
 
 describe("the domains tool", () => {
   test("lists what a preview uses and may use", async () => {
@@ -70,6 +71,23 @@ describe("the domains tool", () => {
     await expect(
       s.tools.domains(s.scope(agent), { target: { org: true }, check: true }),
     ).rejects.toThrow("domains.manage");
+
+  test("a suspended org lists and gives up its domains, and changes nothing else", async () => {
+    const s = setupTools();
+    const org = { target: { org: true } } as const;
+    await s.tools.domains(s.scope(), { ...org, claim: "*.old.example" });
+    s.ctx.blocks = new Blocks();
+    s.ctx.blocks.suspend(HOME_ORG_ID, []);
+    expect(await s.tools.domains(s.scope(), org)).toContain("old.example");
+    expect(() => s.tools.domains(s.scope(), { ...org, claim: "*.new.example" })).toThrow(
+      /suspended/,
+    );
+    expect(() => s.tools.domains(s.scope(), { ...org, check: true })).toThrow(/suspended/);
+    expect(await s.tools.domains(s.scope(), { ...org, remove: "old.example" })).not.toContain(
+      "*.old.example: pending",
+    );
+    expect(s.tools.secrets(s.scope(), org)).toContain("secrets");
+    expect(() => s.tools.secrets(s.scope(), { ...org, set: { A: "1" } })).toThrow(/suspended/);
   });
 
   test("a deploy agent may choose a preview's domain, not claim the server's", async () => {
