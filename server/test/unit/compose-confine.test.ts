@@ -51,6 +51,7 @@ describe("policy: nothing reaches the operator's other containers or the host", 
     ["another preview's image, in capitals", { image: "Docker.io/gw-main-shop-web" }],
     ["an image by its id", { image: "sha256:" + "ab".repeat(32) }],
     ["an image by its short id", { image: "0123456789ab" }],
+    ["an image by a few characters of its id", { image: "abcd1234" }],
     ["links to a container outside the preview", { links: ["npm:proxy"] }],
   ])("%s is refused", (_what, svc) => {
     expect(violations({ web: { image: "n", ...svc } })).toHaveLength(1);

@@ -82,7 +82,7 @@ describe("deploying with a password", () => {
         actor: ACTOR,
         name: "x",
         visibility: "public",
-        source: { kind: "image", image: "a", port: 80 },
+        source: { kind: "image", image: "app", port: 80 },
         password: { mode: "generate" },
       }),
     ).rejects.toThrow(/not available/);
