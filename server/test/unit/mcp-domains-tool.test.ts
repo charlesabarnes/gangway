@@ -84,10 +84,25 @@ describe("the domains tool", () => {
     );
     expect(() => s.tools.domains(s.scope(), { ...org, check: true })).toThrow(/suspended/);
     expect(await s.tools.domains(s.scope(), { ...org, remove: "old.example" })).not.toContain(
-      "*.old.example: pending",
+      "*.old.example",
     );
     expect(s.tools.secrets(s.scope(), org)).toContain("secrets");
     expect(() => s.tools.secrets(s.scope(), { ...org, set: { A: "1" } })).toThrow(/suspended/);
+    expect(s.tools.secrets(s.scope(), { ...org, unset: ["A"] })).toContain("secrets");
+
+    s.projects.create({
+      orgId: HOME_ORG_ID,
+      id: "p1",
+      name: "web",
+      slug: "web",
+      forge: "github",
+      fullName: "acme/web",
+    });
+    expect(s.tools.project(s.scope(), { repository: "acme/web" })).toContain("already connected");
+    expect(() => s.tools.project(s.scope(), { repository: "acme/new" })).toThrow(/suspended/);
+    expect(() => s.tools.project(s.scope(), { repository: "acme/web", branch: "main" })).toThrow(
+      /suspended/,
+    );
   });
 
   test("a deploy agent may choose a preview's domain, not claim the server's", async () => {

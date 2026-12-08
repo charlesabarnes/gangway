@@ -146,7 +146,7 @@ export class Tools {
   }
 
   // A suspended org still reads and gives things up, as it does over HTTP.
-  #admit(scope: CallScope, args: object, reads: readonly string[] = []): void {
+  #admit(scope: CallScope, args: object, reads: readonly string[]): void {
     const changes = Object.entries(args).some(([k, v]) => v !== undefined && !reads.includes(k));
     if (changes) {
       admitWrite(this.#d.ctx, scope.actor.orgId);
@@ -204,7 +204,10 @@ export class Tools {
         "reconnect gangway (in Claude Code: /mcp, then re-authenticate) and grant the projects scope",
       );
     }
-    this.#admit(scope, args);
+    const known = this.#d.projects?.repo.getByFullName("github", args.repository);
+    if (!known || args.branch !== undefined) {
+      admitWrite(this.#d.ctx, scope.actor.orgId);
+    }
     return connectProject(this.#d, scope.actor, args);
   }
 
@@ -226,7 +229,7 @@ export class Tools {
         "reconnect gangway (in Claude Code: /mcp, then re-authenticate) and grant the secrets scope, choosing where it may set them",
       );
     }
-    this.#admit(scope, args, ["target"]);
+    this.#admit(scope, args, ["target", "unset"]);
     return setSecrets(this.#d, scope.actor, args);
   }
 
