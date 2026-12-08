@@ -216,6 +216,9 @@ export class Connect {
           body,
         ),
       );
+      if (/^\s*(?:javascript|data|vbscript|blob|file):/i.test(redirect)) {
+        throw new Error('This app asked to be sent somewhere unsafe. Nothing was granted.');
+      }
       this.#navigate(redirect);
     } catch (e) {
       this.error.set(toProblem(e).detail);

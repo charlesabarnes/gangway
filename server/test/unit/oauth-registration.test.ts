@@ -82,17 +82,43 @@ describe("the registry", () => {
     expect(() => reg.get("gwc_nope")).toThrow("no client is registered");
   });
 
-  test("a registration never used is purged after a day; one that authorized is kept", async () => {
+  test("a registration never approved is purged after a day; an approved one is kept", async () => {
     const s = setupAccounts();
     let now = 1_000_000;
     const reg = new ClientRegistry(new OAuthClientsRepo(s.db), () => now);
     const idle = reg.register({ redirect_uris: ["http://localhost/a"] }).client_id;
     const used = reg.register({ redirect_uris: ["http://localhost/b"] }).client_id;
-    reg.get(used);
+    reg.get(idle);
+    reg.approved(used);
     now += 86_400_000 + 1;
     expect(reg.purgeUnused()).toBe(1);
     expect(() => reg.get(idle)).toThrow();
+    expect(reg.approved(idle)).toBe(false);
     expect(reg.get(used).clientId).toBe(used);
+  });
+
+  test("an approved client nobody has used for a long time goes, unless it holds a grant", async () => {
+    const s = setupAccounts();
+    const repo = new OAuthClientsRepo(s.db);
+    for (const id of ["gwc_idle", "gwc_recent", "gwc_granted", "gwc_never"]) {
+      repo.create({ id, clientName: id, redirectUris: ["http://localhost/cb"], createdAt: 1 });
+    }
+    repo.touch("gwc_idle", 100);
+    repo.touch("gwc_granted", 100);
+    repo.touch("gwc_recent", 200);
+    const meta = { ip: "203.0.113.7", userAgent: "test" };
+    const { user } = await s.accounts.setupFirstAdmin("ada@example.com", "correct horse 1!", meta);
+    s.db.run(
+      `INSERT INTO oauth_grants (id, user_id, client_id, client_name, redirect_uri, resource,
+         access_hash, access_expires_at, refresh_hash, refresh_expires_at, absolute_expires_at,
+         created_at)
+       VALUES ('g1', $user, 'gwc_granted', 'x', 'http://localhost/cb', 'r', 'a', 1, 'b', 1, 1, 1)`,
+      { user: user.id },
+    );
+    expect(repo.purgeIdle(200)).toBe(1);
+    expect(repo.get("gwc_idle")).toBeUndefined();
+    expect(repo.purgeIdle(200)).toBe(0);
+    expect(repo.count()).toBe(3);
   });
 });
 
@@ -170,6 +196,31 @@ describe("over HTTP, as a client without a metadata document drives it", () => {
     const res = await h.call(h.appH, h.HOST, `/oauth/authorize?${q}`);
     expect(res.status).toBe(400);
     expect(await res.text()).toContain("did not register that redirect_uri");
+  });
+
+  test("a registration purged while its consent screen is open gets no code", async () => {
+    const h = await oauthOverHttp();
+    const cb = "http://localhost:3000/cb";
+    const { client_id } = h.registry.register({ redirect_uris: [cb] });
+    const q = new URLSearchParams({
+      response_type: "code",
+      client_id,
+      redirect_uri: cb,
+      code_challenge: challengeOf(verifierFor()),
+      code_challenge_method: "S256",
+      resource: RESOURCE,
+    });
+    const auth = await h.call(h.appH, h.HOST, `/oauth/authorize?${q}`);
+    const id = new URL(auth.headers.get("location")!, ISSUER).searchParams.get("request")!;
+    h.db.run("DELETE FROM oauth_clients WHERE id = $id", { id: client_id });
+    const decided = await h.call(h.appH, h.HOST, `/v1/oauth/requests/${id}`, {
+      method: "POST",
+      cookie: h.cookie,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ approve: true }),
+    });
+    expect(decided.status).toBe(409);
+    expect(await decided.text()).toContain("registration has expired");
   });
 
   test("bad bodies get RFC 7591 errors, and registrations are rate-limited", async () => {

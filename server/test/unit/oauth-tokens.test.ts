@@ -85,6 +85,17 @@ describe("tokens", () => {
     expect(s.actions().filter((a) => a === "oauth.grant.revoked")).toHaveLength(1);
   });
 
+  test("a refresh token two rotations old still revokes the grant when it comes back", async () => {
+    const s = await setupOAuth();
+    const first = s.exchange(await s.code());
+    const second = s.refresh(first.refresh_token);
+    const third = s.refresh(second.refresh_token);
+    s.clock.t += REFRESH_REUSE_GRACE_MS;
+    expect(() => s.refresh(first.refresh_token)).toThrow("not valid");
+    expect(await s.oauth.verify(third.access_token)).toBeNull();
+    expect(s.actions().filter((a) => a === "oauth.grant.revoked")).toHaveLength(1);
+  });
+
   test("a rotated-away refresh token within the grace window is refused, not revoked", async () => {
     const s = await setupOAuth();
     const first = s.exchange(await s.code());

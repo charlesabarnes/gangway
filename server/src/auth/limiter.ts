@@ -1,4 +1,5 @@
 import { must } from "@gangway/shared/must";
+import { unmap } from "../net/trusted-proxy.ts";
 
 export type LimiterOptions = {
   ipMax?: number;
@@ -18,7 +19,8 @@ type EmailState = { failures: number; lockedUntil: number; lastFailure: number }
 const MIN = 60_000;
 
 // IPv6 is keyed by /64, since keying the full address hands an attacker 2^64 fresh counters.
-export function sourceKey(ip: string): string {
+export function sourceKey(raw: string): string {
+  const ip = unmap(raw);
   if (!ip.includes(":")) {
     return ip;
   }
@@ -28,6 +30,10 @@ export function sourceKey(ip: string): string {
   const groups = ip.includes("::")
     ? [...h, ...new Array<string>(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t]
     : h;
+  const [hi, lo] = [parseInt(groups[6] ?? "", 16), parseInt(groups[7] ?? "", 16)];
+  if (groups.length === 8 && groups[5] === "ffff" && groups.slice(0, 5).every((g) => +g === 0)) {
+    return `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+  }
   return `${groups
     .slice(0, 4)
     .map((g) => g.replace(/^0+(?=.)/, ""))

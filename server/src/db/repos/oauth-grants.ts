@@ -162,10 +162,11 @@ export class OAuthGrantsRepo {
 
   findByPreviousRefresh(hash: string): { grant: OAuthGrant; rotatedAt: number | null } | undefined {
     const r = this.#db.get(
-      `SELECT ${COLUMNS}, rotated_at FROM oauth_grants WHERE prev_refresh_hash = $hash`,
+      `SELECT ${cols("g")}, r.retired_at AS retired_at FROM oauth_refresh_retired r
+         JOIN oauth_grants g ON g.id = r.grant_id WHERE r.hash = $hash`,
       { hash },
-    ) as (GrantRow & { rotated_at: number | null }) | undefined;
-    return r ? { grant: toGrant(r), rotatedAt: r.rotated_at } : undefined;
+    ) as (GrantRow & { retired_at: number }) | undefined;
+    return r ? { grant: toGrant(r), rotatedAt: r.retired_at } : undefined;
   }
 
   // Conditional on the current refresh token, so exactly one of two concurrent refreshes wins.
@@ -179,22 +180,31 @@ export class OAuthGrantsRepo {
       refreshExpiresAt: number;
     },
   ): boolean {
-    return (
-      this.#db.run(
-        `UPDATE oauth_grants SET access_hash = $ah, access_expires_at = $aexp, prev_refresh_hash = refresh_hash, refresh_hash = $rh,
-                               refresh_expires_at = $rexp, last_used_at = $now, rotated_at = $now
-        WHERE id = $id AND refresh_hash = $from AND revoked_at IS NULL`,
-        {
-          id,
-          from,
-          ah: next.accessHash,
-          aexp: next.accessExpiresAt,
-          rh: next.refreshHash,
-          rexp: next.refreshExpiresAt,
-          now: this.#now(),
-        },
-      ).changes > 0
-    );
+    const now = this.#now();
+    return this.#db.transaction(() => {
+      const won =
+        this.#db.run(
+          `UPDATE oauth_grants SET access_hash = $ah, access_expires_at = $aexp, prev_refresh_hash = refresh_hash, refresh_hash = $rh,
+                                 refresh_expires_at = $rexp, last_used_at = $now, rotated_at = $now
+          WHERE id = $id AND refresh_hash = $from AND revoked_at IS NULL`,
+          {
+            id,
+            from,
+            ah: next.accessHash,
+            aexp: next.accessExpiresAt,
+            rh: next.refreshHash,
+            rexp: next.refreshExpiresAt,
+            now,
+          },
+        ).changes > 0;
+      if (won) {
+        this.#db.run(
+          "INSERT OR IGNORE INTO oauth_refresh_retired (hash, grant_id, retired_at) VALUES ($from, $id, $now)",
+          { from, id, now },
+        );
+      }
+      return won;
+    });
   }
 
   touch(id: string, staleBefore: number, now: number = this.#now()): void {
@@ -239,6 +249,11 @@ export class OAuthGrantsRepo {
   }
 
   purge(before: number): number {
+    this.#db.run(
+      `DELETE FROM oauth_refresh_retired WHERE grant_id IN (SELECT id FROM oauth_grants
+         WHERE absolute_expires_at < $b OR (revoked_at IS NOT NULL AND revoked_at < $b))`,
+      { b: before },
+    );
     return this.#db.run(
       "DELETE FROM oauth_grants WHERE absolute_expires_at < $b OR (revoked_at IS NOT NULL AND revoked_at < $b)",
       { b: before },
