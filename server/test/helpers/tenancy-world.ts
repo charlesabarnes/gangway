@@ -27,6 +27,9 @@ export type Holdings = {
   artifactTemplate: string | null;
   grant: string | null;
   user: string | null;
+  /** One of its roles, and an open invitation it sent. */
+  role: string | null;
+  invite: string | null;
 };
 
 export type Org = {
@@ -66,6 +69,8 @@ const EMPTY: Holdings = {
   artifactTemplate: null,
   grant: null,
   user: null,
+  role: null,
+  invite: null,
 };
 
 export async function bootWorld(): Promise<World> {
@@ -174,6 +179,7 @@ async function seedOrg(_running: Running, dir: string, o: Org, homeCall: Call) {
   o.holds.previews = [app.preview.id, site.id];
   o.holds.privateHost = new URL(app.preview.urls[0]!.url).hostname;
   o.holds.template = `d${o.id.toLowerCase()}`;
+  await seedInvite(o);
   o.markers.push(app.preview.id, site.id, `${o.slug}app`, `${o.slug}site`);
 }
 
@@ -198,7 +204,24 @@ async function seedHome(running: Running, dir: string, o: Org, homeCall: Call) {
   db.close();
   o.holds = { ...o.holds, previews: [site.id], template: "hometpl", theme: "hometheme" };
   o.holds.user = user.id;
+  o.holds.role = "viewer";
   o.markers.push(site.id, "homesite", "home-global", "ada@example.com");
+}
+
+async function seedInvite(o: Org) {
+  const { roles } = await read<{ roles: { id: string; kind: string | null }[] }>(
+    await o.as("/v1/org/invites"),
+    200,
+  );
+  const role = roles.find((r) => r.kind === "viewer")!.id;
+  const email = `guest@${o.slug}.example.com`;
+  const { invite } = await read<{ invite: { id: string } }>(
+    await o.as("/v1/org/invites", json("POST", { email, roleId: role })),
+    201,
+  );
+  o.holds.role = role;
+  o.holds.invite = invite.id;
+  o.markers.push(role, invite.id, email);
 }
 
 async function seedCommon(dir: string, o: Org, homeCall: Call) {
@@ -267,6 +290,7 @@ const ORG_TABLES = [
   "roles",
   "memberships",
   "org_settings",
+  "org_invites",
 ];
 
 // What a reconciler pass or a credential's own use may move; nothing an attacker could.

@@ -25,3 +25,4 @@ export { OAuthClientsRepo, type RegisteredClient } from "./oauth-clients.ts";
 export { ArtifactTemplatesRepo, ArtifactThemesRepo } from "./artifacts.ts";
 export { DomainsRepo, type CreateDomain, type DomainCheck } from "./domains.ts";
 export { OrgsRepo, HOME_ORG_ID, type OrgLimitsRecord } from "./orgs.ts";
+export { OrgInvitesRepo, type InviteRecord } from "./org-invites.ts";

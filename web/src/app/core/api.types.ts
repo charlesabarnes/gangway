@@ -195,6 +195,7 @@ export const PERMISSIONS = [
   'jobs.claim',
   'instance.orgs',
   'org.read',
+  'org.members',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 

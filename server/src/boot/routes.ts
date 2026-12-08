@@ -10,6 +10,7 @@ import { artifactRoutes } from "../app/routes/artifacts.ts";
 import { auditRoutes } from "../app/routes/audit.ts";
 import { operatorRoutes } from "../app/routes/operator.ts";
 import { orgRoutes, usageOf, type OrgRouteDeps } from "../app/routes/org.ts";
+import { inviteAcceptRoute, orgMemberRoutes } from "../app/routes/org-members.ts";
 import { authRoutes } from "../app/routes/auth.ts";
 import { domainRoutes } from "../app/routes/domains.ts";
 import { eventRoutes } from "../app/routes/events.ts";
@@ -112,12 +113,7 @@ export function v1Routes(api: Hono<AppEnv>, d: ApiRouteDeps): void {
   runtimeRoutes(api);
   addonRoutes(api, new DataBrowser(ctx));
   auditRoutes(api, repos.audit);
-  tokenRoutes(api, identity.tokens);
-  userRoutes(api, identity.accounts, identity.links, {
-    sso: identity.sso,
-    passwords: identity.passwords,
-  });
-  roleRoutes(api, identity.roles);
+  peopleRoutes(api, identity);
   const orgDeps = orgRouteDeps(d);
   operatorRoutes(api, {
     ...repos,
@@ -177,6 +173,16 @@ export function v1Routes(api: Hono<AppEnv>, d: ApiRouteDeps): void {
     baseDomain: d.baseDomain,
     originFor: d.origin,
   });
+}
+
+function peopleRoutes(api: Hono<AppEnv>, identity: Identity): void {
+  tokenRoutes(api, identity.tokens);
+  userRoutes(api, identity.accounts, identity.links, {
+    sso: identity.sso,
+    passwords: identity.passwords,
+  });
+  roleRoutes(api, identity.roles);
+  orgMemberRoutes(api, identity);
 }
 
 function serverSettingRoutes(api: Hono<AppEnv>, d: ApiRouteDeps): void {
@@ -242,5 +248,6 @@ export function publicRoutes(pub: Hono<AppEnv>, { ctx, auth, identity, gate }: P
       safePath,
     },
   });
+  inviteAcceptRoute(pub, { auth, invites: identity.invites });
   schemaRoutes(pub);
 }

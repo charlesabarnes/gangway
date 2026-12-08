@@ -10,6 +10,8 @@ import { Sessions } from "../auth/sessions.ts";
 import { Sso } from "../auth/sso.ts";
 import { Tokens } from "../auth/tokens.ts";
 import { Mailer } from "../mail/mailer.ts";
+import { OrgInvites } from "../tenancy/invites.ts";
+import { OrgMembers } from "../tenancy/members.ts";
 import { Signup } from "../tenancy/signup.ts";
 import { SETTINGS } from "../settings.ts";
 import { ClientMetadataStore } from "../oauth/client-metadata.ts";
@@ -27,6 +29,8 @@ export type Identity = {
   mailer: Mailer;
   links: EmailLinks;
   orgs: OrgSwitch;
+  invites: OrgInvites;
+  members: OrgMembers;
   sso: Sso;
   /** False only while an identity provider is set up and password sign-in is turned off. */
   passwords: () => boolean;
@@ -101,6 +105,7 @@ export function createIdentity({ db, repos, audit, origin, settings, logger }: C
   // Off counts only while the provider is set up, so a half-finished setup never locks anyone out.
   const passwordLogin = () => settings.get(SETTINGS.passwordLogin) || !sso.configured;
   return {
+    ...orgPeople({ db, repos, audit, origin }, roles, mailer, sessions),
     roles,
     sessions,
     oauth,
@@ -109,9 +114,35 @@ export function createIdentity({ db, repos, audit, origin, settings, logger }: C
     bootstrap,
     mailer,
     links,
-    orgs: new OrgSwitch({ users: repos.users, sessions, audit }),
     sso,
     passwords: passwordLogin,
+  };
+}
+
+function orgPeople(
+  { db, repos, audit, origin }: Pick<Core, "db" | "repos" | "audit" | "origin">,
+  roles: RolePermissions,
+  mailer: Mailer,
+  sessions: Sessions,
+): Pick<Identity, "invites" | "members" | "orgs"> {
+  const people = {
+    db,
+    users: repos.users,
+    roles: repos.roles,
+    orgs: repos.orgs,
+    permissionsOf: (roleId: string) => roles.for(roleId),
+    audit,
+  };
+  return {
+    invites: new OrgInvites({
+      ...people,
+      invites: repos.orgInvites,
+      suspended: (orgId) => repos.orgs.get(orgId)?.state === "suspended",
+      mailer,
+      appOrigin: () => origin("app"),
+    }),
+    members: new OrgMembers(people),
+    orgs: new OrgSwitch({ users: repos.users, sessions, audit }),
   };
 }
 

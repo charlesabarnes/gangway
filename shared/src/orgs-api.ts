@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { email } from "./accounts-api.ts";
 
 const count = z.int().min(0);
 
@@ -111,3 +112,31 @@ export type OrgUsage = {
 };
 
 export type OperatorMember = OrgMember & { identities: { issuer: string; subject: string }[] };
+
+const roleId = z.string().min(1).max(64);
+
+export const InviteCreateSchema = z.strictObject({ email, roleId });
+export const InviteAcceptSchema = z.strictObject({ token: z.string().min(1).max(128) });
+export const MemberRoleSchema = z.strictObject({ roleId });
+
+export type OrgRoleName = { id: string; name: string; kind: string | null };
+
+/** An invitation nobody has accepted yet. Its link is shown once, when it is made. */
+export type OrgInvite = {
+  id: string;
+  email: string;
+  role: OrgRoleName;
+  invitedBy: string;
+  createdAt: number;
+  expiresAt: number;
+};
+
+export type OrgInviteCreated = {
+  invite: OrgInvite;
+  link: string;
+  mail: { sent: true } | { sent: false; error: string } | null;
+};
+
+export type OrgInviteList = { invites: OrgInvite[]; roles: OrgRoleName[] };
+
+export type OrgJoined = { org: { id: string; slug: string; name: string }; role: OrgRoleName };

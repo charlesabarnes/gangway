@@ -23,6 +23,7 @@ import { updateRoutes } from "../../src/app/routes/updates.ts";
 import { userRoutes } from "../../src/app/routes/users.ts";
 import { operatorRoutes } from "../../src/app/routes/operator.ts";
 import { orgRoutes } from "../../src/app/routes/org.ts";
+import { orgMemberRoutes } from "../../src/app/routes/org-members.ts";
 
 const none = {} as never;
 
@@ -37,6 +38,7 @@ export function registerAuthenticated(api: Hono<AppEnv>): void {
   roleRoutes(api, none);
   operatorRoutes(api, none);
   orgRoutes(api, none);
+  orgMemberRoutes(api, none);
   settingsRoutes(api, none, none);
   mailSettingsRoutes(api, none, none);
   updateRoutes(api, none);

@@ -27,6 +27,7 @@ import {
   UsersRepo,
 } from "../db/repos/index.ts";
 import { OAuthClientsRepo } from "../db/repos/oauth-clients.ts";
+import { OrgInvitesRepo } from "../db/repos/org-invites.ts";
 import { OrgsRepo } from "../db/repos/orgs.ts";
 import { TakedownsRepo } from "../db/repos/takedowns.ts";
 import { OAuthGrantsRepo } from "../db/repos/oauth-grants.ts";
@@ -56,6 +57,7 @@ export type Repos = {
   oauthGrants: OAuthGrantsRepo;
   oauthClients: OAuthClientsRepo;
   orgs: OrgsRepo;
+  orgInvites: OrgInvitesRepo;
   takedowns: TakedownsRepo;
   orgSettings: SqliteOrgSettingsStore;
   previews: PreviewsRepo;
@@ -98,6 +100,7 @@ function openRepos(db: Db): Repos {
     oauthGrants: new OAuthGrantsRepo(db),
     oauthClients: new OAuthClientsRepo(db),
     orgs: new OrgsRepo(db),
+    orgInvites: new OrgInvitesRepo(db),
     takedowns: new TakedownsRepo(db),
     orgSettings: new SqliteOrgSettingsStore(db),
     previews: new PreviewsRepo(db),

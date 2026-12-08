@@ -84,6 +84,18 @@ export const ROUTES: Record<string, Rule> = {
   "GET /v1/me/orgs": list(),
   "GET /v1/org": list(),
   "GET /v1/org/members": list(),
+  "GET /v1/org/invites": list(),
+  "POST /v1/org/invites": own(
+    "an invitation with another org's role is refused",
+    (v) => ({ email: "x@example.com", roleId: v.holds.role ?? "none" }),
+    true,
+  ),
+  "DELETE /v1/org/invites/:id": victim(),
+  "POST /v1/org/invites/accept": own("only the person an invitation names may accept it", {
+    token: "not-a-token",
+  }),
+  "PATCH /v1/org/members/:userId": victim({ roleId: "viewer" }),
+  "DELETE /v1/org/members/:userId": victim(),
   "PUT /v1/session/org": own(
     "a session moves only to an org its person belongs to",
     (v) => ({ orgId: v.id }),
@@ -258,6 +270,8 @@ export function aimAt(path: string, v: Org): string[] {
     [/\/oauth\/grants\/:id/, [h.grant]],
     [/\/oauth\/requests\/:id/, ["not-a-request"]],
     [/\/users\/:id/, [h.user]],
+    [/\/invites\/:id/, [h.invite]],
+    [/\/members\/:userId/, [h.user]],
     [/\/roles\/:id/, ["viewer"]],
   ];
   let out = [path];
