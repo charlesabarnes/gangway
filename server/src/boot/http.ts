@@ -115,6 +115,7 @@ function createAuth({ identity, adminToken, origin, ctx, logger, repos }: HttpDe
     },
     // From the public scheme and port, not the listener's: behind a reverse proxy they differ.
     originFor: (host: string) => publicOriginFor(normalizeHost(host) ?? "", ctx.origin),
+    suspended: (orgId: string) => ctx.blocks?.suspended(orgId) ?? false,
   };
 }
 

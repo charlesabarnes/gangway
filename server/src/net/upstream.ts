@@ -138,7 +138,6 @@ function toResponse(cres: http.IncomingMessage, entry: RouteEntry): Response {
 
 async function sendBody(creq: http.ClientRequest, body: ReadableStream<Uint8Array>): Promise<void> {
   const reader = body.getReader();
-  // The reader owns the stream: a dead request cancels through it and ends a wait for drain.
   const closed = new Promise<void>((r) => creq.once("close", r));
   void closed.then(() => reader.cancel().catch(() => undefined));
   try {

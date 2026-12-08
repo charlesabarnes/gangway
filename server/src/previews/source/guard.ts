@@ -120,7 +120,6 @@ const MAX_COMPOSE_FILES = 64;
 // git, oci and http includes fetch a file gangway never sees; `~` is the server's home.
 const remote = (p: string) => /^[a-z][\w+.-]*:/i.test(p) || p.startsWith("~");
 
-// Compose loads these as git remotes: user@host:path, github.com/..., a .git repository.
 function gitRemote(p: string): boolean {
   const at = p.indexOf("@");
   const colon = p.indexOf(":", at + 1);

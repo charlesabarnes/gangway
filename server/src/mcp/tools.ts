@@ -44,6 +44,7 @@ import {
   type ThemeArgs,
 } from "./setup-tool-specs.ts";
 import type { CallScope, ToolDeps } from "./tool-deps.ts";
+import { admitWrite } from "../tenancy/limits.ts";
 
 const text = (t: string): CallToolResult => ({ content: [{ type: "text", text: t }] });
 const failure = (t: string): CallToolResult => ({
@@ -144,6 +145,13 @@ export class Tools {
     return mayRebuild(actor, this.#d.ctx.previews.provenanceOf(id)) ? null : REDEPLOY_PERMISSION;
   }
 
+  #admit(scope: CallScope, args: object, reads: readonly string[]): void {
+    const changes = Object.entries(args).some(([k, v]) => v !== undefined && !reads.includes(k));
+    if (changes) {
+      admitWrite(this.#d.ctx, scope.actor.orgId);
+    }
+  }
+
   async #guard(tool: ToolName, run: () => string | Promise<string>): Promise<CallToolResult> {
     try {
       return text(await run());
@@ -195,6 +203,10 @@ export class Tools {
         "reconnect gangway (in Claude Code: /mcp, then re-authenticate) and grant the projects scope",
       );
     }
+    const known = this.#d.projects?.repo.getByFullName("github", args.repository);
+    if (!known || args.branch !== undefined) {
+      admitWrite(this.#d.ctx, scope.actor.orgId);
+    }
     return connectProject(this.#d, scope.actor, args);
   }
 
@@ -205,6 +217,7 @@ export class Tools {
         "reconnect gangway (in Claude Code: /mcp, then re-authenticate) and grant the themes scope",
       );
     }
+    this.#admit(scope, args, ["id"]);
     return saveTheme(this.#d, scope.actor, args);
   }
 
@@ -215,11 +228,13 @@ export class Tools {
         "reconnect gangway (in Claude Code: /mcp, then re-authenticate) and grant the secrets scope, choosing where it may set them",
       );
     }
+    this.#admit(scope, args, ["target", "unset"]);
     return setSecrets(this.#d, scope.actor, args);
   }
 
   domains(scope: CallScope, args: DomainsArgs): Promise<string> {
     need(scope.actor, ...TOOL_PERMISSIONS.domains);
+    this.#admit(scope, args, ["target", "remove"]);
     return manageDomains(this.#d, scope.actor, args);
   }
 

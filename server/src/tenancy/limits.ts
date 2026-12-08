@@ -14,6 +14,16 @@ export const NO_CONTAINERS = "this org's plan serves static sites and artifacts,
 const live = (p: Preview) => !["failed", "destroying", "destroyed"].includes(p.state);
 const mb = (bytes: number) => `${Math.ceil(bytes / 1_000_000)} MB`;
 
+export const SUSPENDED =
+  "this org is suspended: its members can read and destroy, and change nothing";
+
+/** Refuses any change by a suspended org, whatever it changes. */
+export function admitWrite(ctx: Pick<LimitsContext, "blocks">, orgId: string): void {
+  if (ctx.blocks?.suspended(orgId)) {
+    throw forbidden(SUSPENDED);
+  }
+}
+
 export function admitChange(ctx: Pick<LimitsContext, "blocks">, orgId: string): void {
   if (ctx.blocks?.suspended(orgId)) {
     throw forbidden("this org is suspended: its previews cannot be deployed, rebuilt or extended");
