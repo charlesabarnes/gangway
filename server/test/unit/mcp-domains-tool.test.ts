@@ -71,6 +71,7 @@ describe("the domains tool", () => {
     await expect(
       s.tools.domains(s.scope(agent), { target: { org: true }, check: true }),
     ).rejects.toThrow("domains.manage");
+  });
 
   test("a suspended org lists and gives up its domains, and changes nothing else", async () => {
     const s = setupTools();

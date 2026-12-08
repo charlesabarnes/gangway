@@ -132,7 +132,6 @@ export class ClientRegistry {
     };
   }
 
-  /** False when the registration was purged while its consent screen was open. */
   approved(clientId: string): boolean {
     return this.#repo.touch(clientId, this.#now());
   }

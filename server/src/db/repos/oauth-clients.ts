@@ -40,7 +40,6 @@ export class OAuthClientsRepo {
       : undefined;
   }
 
-  /** Marks a client as approved by a person, which keeps it past the purge. */
   touch(id: string, now: number): boolean {
     const done = this.#db.run("UPDATE oauth_clients SET last_used_at = $now WHERE id = $id", {
       id,

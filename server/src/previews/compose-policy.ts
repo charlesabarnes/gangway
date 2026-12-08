@@ -42,7 +42,6 @@ const untagged = (image: string) => {
   return colon === -1 ? name : name.slice(0, colon);
 };
 
-// Docker reads index.docker.io as docker.io, so each spelling names the same local image.
 const bareName = (image: string) =>
   untagged(image).replace(/^((index\.)?docker\.io\/)?(library\/)?/i, "");
 

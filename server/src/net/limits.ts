@@ -43,7 +43,6 @@ export function capBody(
 ): ReadableStream<Uint8Array> {
   let seen = 0;
   let counted = true;
-  // Once, however the body ends: an aborted upload that stayed counted leaves the preview "busy" for good.
   const uncount = () => {
     if (counted && entry) {
       entry.bytesInFlight = Math.max(0, entry.bytesInFlight - seen);

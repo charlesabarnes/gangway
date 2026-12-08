@@ -145,7 +145,6 @@ export class Tools {
     return mayRebuild(actor, this.#d.ctx.previews.provenanceOf(id)) ? null : REDEPLOY_PERMISSION;
   }
 
-  // A suspended org still reads and gives things up, as it does over HTTP.
   #admit(scope: CallScope, args: object, reads: readonly string[]): void {
     const changes = Object.entries(args).some(([k, v]) => v !== undefined && !reads.includes(k));
     if (changes) {

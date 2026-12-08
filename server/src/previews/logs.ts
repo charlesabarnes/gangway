@@ -19,7 +19,6 @@ import { isUlid } from "../util/ulid.ts";
 
 export const LOG_STREAMS = ["system", "build", "seed", "stdout", "stderr"] as const;
 export type LogStream = (typeof LOG_STREAMS)[number];
-// Written before lines could be marked private.
 const LEGACY_PRIVATE = "(generated, shown only in this log)";
 
 export type LogLine = {
