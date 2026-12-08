@@ -42,16 +42,24 @@ const untagged = (image: string) => {
   return colon === -1 ? name : name.slice(0, colon);
 };
 
-const bareName = (image: string) => untagged(image).replace(/^(docker\.io\/)?(library\/)?/, "");
+// Docker reads index.docker.io as docker.io, so each spelling names the same local image.
+const bareName = (image: string) =>
+  untagged(image).replace(/^((index\.)?docker\.io\/)?(library\/)?/i, "");
 
 /** gangway names what it builds `gw-<instance>-<slug>-<service>`: another preview's image, perhaps with its secrets in a layer. */
 export const gangwayImage = (image: unknown) =>
   typeof image === "string" && bareName(image).startsWith("gw-");
 
+const imageId = (image: unknown) =>
+  typeof image === "string" && /^(sha256:[0-9a-f]+|[0-9a-f]{1,64})$/i.test(image.trim());
+
 function imageViolations(at: string, s: Json): string[] {
   const out: string[] = [];
   if (gangwayImage(s["image"])) {
     out.push(`${at}: image ${String(s["image"])} is not allowed (gw-* images are gangway's own)`);
+  }
+  if (imageId(s["image"])) {
+    out.push(`${at}: image ${String(s["image"])} reads as an image id; name the image, with a tag`);
   }
   if (obj(s["build"])["tags"] !== undefined) {
     out.push(`${at}: build.tags is not allowed (gangway names the images a preview builds)`);

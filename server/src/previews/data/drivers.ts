@@ -207,6 +207,9 @@ export function redisRefusal(text: string, write: boolean): string | null {
     return e instanceof Error ? e.message : "cannot parse the command";
   }
   const cmd = must(argv[0], "a redis command").toUpperCase();
+  if (cmd.startsWith("-")) {
+    return "a command starts with its name, not an option";
+  }
   if (REDIS_NEVER.has(cmd)) {
     return `${cmd} is not available here`;
   }
