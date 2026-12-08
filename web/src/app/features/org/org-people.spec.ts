@@ -182,6 +182,32 @@ describe('managing the people of an org', () => {
     expect(r.byTestId('invite-link')).toBeNull();
   });
 
+  it('keeps a new link when an older list answers late', async () => {
+    const r = await managed();
+    await click(r, r.byTestId('invite-revoke')!);
+    r.http.expectOne('/v1/org/invites/i1').flush(null);
+    await r.settle();
+    const older = r.http.expectOne('/v1/org/invites');
+
+    const email = r.byTestId('invite-email') as HTMLInputElement;
+    email.value = 'dee@example.com';
+    email.dispatchEvent(new Event('input'));
+    await r.settle();
+    r.byTestId('invite-form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    const link = 'https://app.example.test/invite#' + 'D'.repeat(43);
+    const dee = { ...INVITE, id: 'i2', email: 'dee@example.com' };
+    r.http
+      .expectOne((q) => q.method === 'POST' && q.url === '/v1/org/invites')
+      .flush({ invite: dee, link, mail: null });
+    await r.settle();
+    older.flush({ invites: [], roles: ROLES });
+    await r.settle();
+    expect(r.text('invite-link')).toBe(link);
+    r.http.expectOne('/v1/org/invites').flush({ invites: [dee], roles: ROLES });
+    await r.settle();
+    expect(r.text('invite-link')).toBe(link);
+  });
+
   it('revokes an invite, changes a role and removes a member', async () => {
     const r = await managed();
     await click(r, r.byTestId('invite-revoke')!);
