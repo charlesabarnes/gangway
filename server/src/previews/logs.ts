@@ -19,6 +19,9 @@ import { isUlid } from "../util/ulid.ts";
 
 export const LOG_STREAMS = ["system", "build", "seed", "stdout", "stderr"] as const;
 export type LogStream = (typeof LOG_STREAMS)[number];
+// Written before lines could be marked private.
+const LEGACY_PRIVATE = "(generated, shown only in this log)";
+
 export type LogLine = {
   n: number;
   ts: number;
@@ -179,7 +182,7 @@ export class PreviewLogs {
 
   tail(previewId: string, count = 50): string[] {
     return this.read(previewId, 0, count)
-      .filter((l) => !l.private)
+      .filter((l) => !l.private && !l.line.includes(LEGACY_PRIVATE))
       .slice(-count)
       .map((l) => l.line);
   }

@@ -67,6 +67,12 @@ describe("deploying with a password", () => {
     const line = t.ctx.logs.read(preview.id).find((l) => l.line.includes("(generated"));
     expect(line).toMatchObject({ private: true });
     expect(t.ctx.logs.tail(preview.id, 500).join("\n")).not.toContain("(generated");
+    t.ctx.logs.append(
+      preview.id,
+      "system",
+      "preview password (generated, shown only in this log): x",
+    );
+    expect(t.ctx.logs.tail(preview.id, 500).join("\n")).not.toContain("(generated");
   });
 
   test("none opens it whatever the default", async () => {
