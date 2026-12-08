@@ -387,6 +387,7 @@ export class OAuthServer {
 
   revokeAllFor(userId: string): void {
     this.#d.grants.revokeAllFor(userId);
+    this.#tokens.forgetFor(userId);
   }
 }
 

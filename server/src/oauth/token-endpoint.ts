@@ -135,6 +135,14 @@ export class TokenEndpoint {
     this.#codes.set(code, c);
   }
 
+  forgetFor(userId: string): void {
+    for (const [k, c] of this.#codes) {
+      if (c.userId === userId) {
+        this.#codes.delete(k);
+      }
+    }
+  }
+
   sweep(now: number): void {
     for (const [k, c] of this.#codes) {
       if (c.expiresAt <= now) {

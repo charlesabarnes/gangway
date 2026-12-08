@@ -123,6 +123,10 @@ describe("tokens", () => {
     s.oauth.revokeAllFor(s.user.id);
     expect(await s.oauth.verify(u.access_token)).toBeNull();
     expect(() => s.refresh(u.refresh_token)).toThrow("not valid");
+
+    const approved = await s.code();
+    s.oauth.revokeAllFor(s.user.id);
+    expect(() => s.exchange(approved)).toThrow();
   });
 
   test("a demoted owner's token shrinks at once; a disabled owner's stops", async () => {
