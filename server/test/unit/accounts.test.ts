@@ -265,6 +265,16 @@ describe("administering users", () => {
     expect((await s.accounts.updateUser(asBob, eve.id, { roleId: "member" })).roleId).toBe(
       "member",
     );
+    expect(() => s.accounts.managedBy(asBob, s.ada.id)).toThrow("you do not");
+    expect(s.accounts.managedBy(asBob, eve.id).id).toBe(eve.id);
+
+    // Promoted while the new password is still being hashed.
+    const reset = s.accounts.updateUser(asBob, eve.id, { password: PASSWORD + "!" });
+    await s.accounts.updateUser(s.actor, eve.id, { roleId: "admin" });
+    await expect(reset).rejects.toMatchObject({ status: 403 });
+    expect(await s.accounts.login("eve@example.com", PASSWORD + "!", META).catch(() => null)).toBe(
+      null,
+    );
   });
 
   test("a role change applies to an open session on its next request", async () => {

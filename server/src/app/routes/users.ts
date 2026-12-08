@@ -110,7 +110,7 @@ function emailLinkRoute(
       throw conflict(NO_MAIL);
     }
     const id = c.req.param("id");
-    const user = accounts.memberFor(c.get("actor"), id);
+    const user = accounts.managedBy(c.get("actor"), id);
     const label = ssoOnly(user.id);
     if (label !== null) {
       await links.sendSsoNotice(c.get("actor"), user, label);

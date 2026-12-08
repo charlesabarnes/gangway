@@ -241,6 +241,12 @@ export class Accounts {
     return user;
   }
 
+  managedBy(actor: Actor, id: string): User {
+    const user = this.memberFor(actor, id);
+    this.#mayManage(actor, user.roleId);
+    return user;
+  }
+
   isSsoOnly(id: string): boolean {
     return this.#d.users.isSsoOnly(id);
   }
@@ -262,6 +268,7 @@ export class Accounts {
     // A random password nobody knows, so the NOT NULL columns hold a hash that never matches.
     const credentials = await passwords.hash(input.password ?? randomBytes(32).toString("base64"));
     const user = db.transaction(() => {
+      this.#mayManage(actor, input.roleId);
       if (users.getByEmail(input.email)) {
         throw conflict("an account with that email already exists");
       }
@@ -294,18 +301,20 @@ export class Accounts {
     if (patch.roleId !== undefined && !roles.get(patch.roleId)) {
       throw unprocessable(`no such role: ${patch.roleId}`);
     }
-    this.#mayManage(actor, this.memberFor(actor, id).roleId);
-    if (patch.roleId !== undefined) {
-      this.#mayManage(actor, patch.roleId);
-    }
+    const check = (): User => {
+      const user = this.managedBy(actor, id);
+      if (patch.roleId !== undefined) {
+        this.#mayManage(actor, patch.roleId);
+      }
+      return user;
+    };
+    check();
     const credentials =
       patch.password === undefined ? undefined : await passwords.hash(patch.password);
 
     const { before, after } = db.transaction(() => {
-      const before = users.get(id);
-      if (!before) {
-        throw notFound(`no such user: ${id}`);
-      }
+      // Again, now that nothing awaits: the account may have been promoted during the hash.
+      const before = check();
       // Checked inside the transaction so two admins demoting each other cannot both succeed.
       const isAdminNow = before.roleId === ADMIN_ROLE_ID && !before.disabled;
       const stopsBeingOne =
@@ -365,9 +374,12 @@ export class Accounts {
       limiter.fail(meta.ip, user.email);
       throw new AppError("forbidden", "the current password is wrong");
     }
-    users.setPassword(user.id, await passwords.hash(next));
+    const credentials = await passwords.hash(next);
+    this.#d.db.transaction(() => {
+      users.setPassword(user.id, credentials);
+      this.#d.onLinksStale?.(user.id);
+    });
     sessions.revokeAllFor(user.id, actor.sessionId);
-    this.#d.onLinksStale?.(user.id);
     audit.record(actor, "auth.password.changed", user.id);
   }
 

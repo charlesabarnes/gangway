@@ -82,7 +82,7 @@ export class Bounded<V> {
     }
     const hard = this.#map.size > this.#max * 2;
     for (const [key, value] of this.#map) {
-      if (hard || !this.#keep(value)) {
+      if (key !== k && (hard || !this.#keep(value))) {
         this.#map.delete(key);
         return;
       }
