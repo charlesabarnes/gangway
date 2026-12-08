@@ -59,6 +59,7 @@ import {
 import type { CallScope, ToolDeps } from "./tool-deps.ts";
 import { admitWrite } from "../tenancy/limits.ts";
 
+const NO_SHARE_STATE = "\nWhether it is shared publicly is not shown to this credential.";
 const SECRETS_SCOPE = "secrets scope, choosing where it may set them";
 
 const text = (t: string): CallToolResult => ({ content: [{ type: "text", text: t }] });
@@ -295,7 +296,7 @@ export class Tools {
     if (ref !== undefined) {
       const p = resolveFor(ctx, scope.actor, ref);
       const keep = p.ttlExpiresAt ? "\nThe extend tool keeps it longer if the user asks." : "";
-      const shared = can(scope.actor, "previews.share") ? shareNote(ctx, p) : "";
+      const shared = can(scope.actor, "previews.share") ? shareNote(ctx, p) : NO_SHARE_STATE;
       return describePreview(ctx, p) + localNote(ctx, p) + shared + keep;
     }
     const visible = visibleTo(ctx, scope.actor);

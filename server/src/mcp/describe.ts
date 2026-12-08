@@ -63,7 +63,7 @@ export function shareNote(ctx: PreviewContext, p: Preview): string {
   const share = ctx.shares?.get(p.id);
   return share
     ? `\nShared publicly at ${share.url}/ until ${new Date(share.expiresAt).toISOString()}.`
-    : "";
+    : "\nNot shared publicly.";
 }
 
 /** The domain it will be named under once rebuilt, when that is not where it is now. */

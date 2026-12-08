@@ -87,16 +87,18 @@ describe("read and write tools", () => {
   test("status says a preview is shared, to a credential that may share", async () => {
     const s = withShares();
     await s.deployed("shop");
-    expect(await s.tools.status(s.scope(), "shop")).not.toContain("Shared publicly");
+    expect(await s.tools.status(s.scope(), "shop")).toContain("Not shared publicly.");
     const started = await s.tools.share(s.scope(), { preview: "shop", action: "start" });
     expect(started).toContain("shared: https://t1.trycloudflare.com/");
     expect(await s.tools.status(s.scope(), "shop")).toContain(
       "Shared publicly at https://t1.trycloudflare.com/ until ",
     );
-    expect(await s.tools.status(s.scope(READ_ONLY), "shop")).not.toContain("Shared publicly");
+    const unseen = await s.tools.status(s.scope(READ_ONLY), "shop");
+    expect(unseen).not.toContain("hared publicly at");
+    expect(unseen).toContain("is not shown to this credential");
     expect(await s.tools.share(s.scope(), { preview: "shop", action: "stop" })).toContain(
       "stopped sharing",
     );
-    expect(await s.tools.status(s.scope(), "shop")).not.toContain("Shared publicly");
+    expect(await s.tools.status(s.scope(), "shop")).toContain("Not shared publicly.");
   });
 });
