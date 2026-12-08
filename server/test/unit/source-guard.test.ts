@@ -132,6 +132,36 @@ describe("inspectComposeFile", () => {
     ).rejects.toThrow("is not a file in the uploaded source");
   });
 
+  test.each(["github.com/attacker/payload", "evil.example/x/y.git", "user@evil.example:x/y.git"])(
+    "an include of %s is refused though a file of that name was uploaded",
+    async (ref) => {
+      const files = {
+        "compose.yaml": `include:\n  - ${JSON.stringify(ref)}\nservices: {}\n`,
+        [ref]: "services: {}\n",
+      };
+      await expect(inspectComposeFile(tree(files))).rejects.toThrow(
+        "is not a file in the uploaded source",
+      );
+    },
+  );
+
+  test("an env file in a folder named like a repository is only a file", async () => {
+    const files = {
+      "compose.yaml": "services:\n  web:\n    image: nginx\n    env_file: config.git/web.env\n",
+      "config.git/web.env": "A=1\n",
+    };
+    expect(await inspectComposeFile(tree(files))).toBe("compose.yaml");
+  });
+
+  test("a long path of @ signs is judged at once", async () => {
+    const ref = "@".repeat(200_000);
+    const started = Date.now();
+    await expect(
+      inspectComposeFile(tree({ "compose.yaml": `include:\n  - "${ref}"\nservices: {}\n` })),
+    ).rejects.toThrow();
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
   test("an out-of-tree include is refused; broken YAML is a 422 that says so", async () => {
     await expect(
       inspectComposeFile(

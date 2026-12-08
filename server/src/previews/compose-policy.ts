@@ -50,10 +50,16 @@ const bareName = (image: string) =>
 export const gangwayImage = (image: unknown) =>
   typeof image === "string" && bareName(image).startsWith("gw-");
 
+const imageId = (image: unknown) =>
+  typeof image === "string" && /^(sha256:[0-9a-f]+|[0-9a-f]{12,64})$/i.test(image.trim());
+
 function imageViolations(at: string, s: Json): string[] {
   const out: string[] = [];
   if (gangwayImage(s["image"])) {
     out.push(`${at}: image ${String(s["image"])} is not allowed (gw-* images are gangway's own)`);
+  }
+  if (imageId(s["image"])) {
+    out.push(`${at}: image ${String(s["image"])} is an image id; name the image instead`);
   }
   if (obj(s["build"])["tags"] !== undefined) {
     out.push(`${at}: build.tags is not allowed (gangway names the images a preview builds)`);

@@ -118,12 +118,16 @@ type Walk = { srcDir: string; real: string; seen: Set<string> };
 const MAX_COMPOSE_FILES = 64;
 
 // git, oci and http includes fetch a file gangway never sees; `~` is the server's home.
-const remote = (p: string) =>
-  /^[a-z][\w+.-]*:/i.test(p) ||
-  /^[^/]+@[^/]+:/.test(p) ||
-  /^github\.com\//i.test(p) ||
-  /\.git(?:[#/]|$)/i.test(p) ||
-  p.startsWith("~");
+const remote = (p: string) => /^[a-z][\w+.-]*:/i.test(p) || p.startsWith("~");
+
+// Compose loads these as git remotes: user@host:path, github.com/..., a .git repository.
+function gitRemote(p: string): boolean {
+  const at = p.indexOf("@");
+  const colon = p.indexOf(":", at + 1);
+  const slash = p.indexOf("/");
+  const scp = at > 0 && colon > at + 1 && (slash === -1 || slash > colon);
+  return scp || /^github\.com\//i.test(p) || /\.git(?:[#/]|$)/i.test(p);
+}
 
 async function readComposeDoc(file: string, shown: string): Promise<unknown> {
   let doc: unknown;
@@ -142,7 +146,7 @@ function placesFor(walk: Walk, ref: FileRef, bases: readonly string[]): string[]
   if (ref.path.includes("$")) {
     throw unprocessable(`${ref.where}: variables are not allowed in file paths`);
   }
-  if (remote(ref.path)) {
+  if (remote(ref.path) || (ref.compose === true && gitRemote(ref.path))) {
     throw unprocessable(`${ref.where}: ${ref.path} is not a file in the uploaded source`);
   }
   const out = [...new Set(bases.map((b) => path.resolve(b, ref.path)))];

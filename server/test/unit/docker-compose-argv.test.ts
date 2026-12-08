@@ -172,7 +172,10 @@ describe("composeEnv", () => {
 
   test("compose's git and OCI remote loaders are off, whatever the caller passes", () => {
     const env = composeEnv(
-      { dockerHost: "x", extra: { COMPOSE_EXPERIMENTAL_GIT_REMOTE: "true" } },
+      {
+        dockerHost: "x",
+        extra: { COMPOSE_EXPERIMENTAL_GIT_REMOTE: "true", COMPOSE_EXPERIMENTAL_OCI_REMOTE: "true" },
+      },
       ambient,
     );
     expect(env["COMPOSE_EXPERIMENTAL_GIT_REMOTE"]).toBe("false");
