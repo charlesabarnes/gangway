@@ -285,10 +285,13 @@ export class OrgPeople {
   }
 
   async #loadInvites(): Promise<void> {
+    const shown = this.made()?.invite.id;
     try {
       const r = await firstValueFrom(this.#http.get<OrgInviteList>('/v1/org/invites'));
       this.open.set(r.invites);
       this.roles.set(r.roles);
+      const still = shown !== undefined && this.made()?.invite.id === shown;
+      if (still && !r.invites.some((i) => i.id === shown)) this.made.set(null);
     } catch (e) {
       this.#toasts.problem('Could not load the invitations', toProblem(e));
     }
@@ -319,10 +322,10 @@ export class OrgPeople {
   }
 
   protected async revoke(i: OrgInvite): Promise<void> {
-    await this.#row(i.id, `Could not revoke the invitation for ${i.email}`, () =>
+    const gone = await this.#row(i.id, `Could not revoke the invitation for ${i.email}`, () =>
       firstValueFrom(this.#http.delete(`/v1/org/invites/${i.id}`)),
     );
-    if (this.made()?.invite.id === i.id) this.made.set(null);
+    if (gone && this.made()?.invite.id === i.id) this.made.set(null);
     await this.#loadInvites();
   }
 

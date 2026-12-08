@@ -10,6 +10,7 @@ import {
   beyond,
   can,
   credentialPermissions,
+  OAUTH_TOKEN_PREFIX,
   type Actor,
   type TokenVerifier,
 } from "../auth/actor.ts";
@@ -394,8 +395,11 @@ export class OAuthServer {
     this.#d.grants.revokeAllFor(userId);
     this.#tokens.forgetFor(userId);
   }
+
+  forgetCodesFor(userId: string, orgId: string): void {
+    this.#tokens.forgetFor(userId, orgId);
+  }
 }
 
-const OAUTH_TOKEN_PREFIX = "oauth:";
 export const isOAuthActor = (a: Actor): a is Extract<Actor, { kind: "token" }> =>
   a.kind === "token" && a.tokenId.startsWith(OAUTH_TOKEN_PREFIX);

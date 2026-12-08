@@ -44,10 +44,67 @@ async function make(o: { mail?: boolean; fail?: string } = {}) {
     now: s.now,
   });
   const { user } = await s.admin();
+  s.tokensRepo.create({
+    id: "tok",
+    name: "tok",
+    prefix: "gw_tok",
+    tokenHash: "h",
+    scopes: ["admin"],
+    userId: null,
+    expiresAt: null,
+    orgId: acme.org.id,
+  });
   const admin: Actor = tokenActor("tok", ["admin"], acme.org.id);
   const role = (kind: string) => acme.roles[kind]!;
   return { s, invites, sent, admin, role, user, org: acme.org };
 }
+
+function resolved(t: Awaited<ReturnType<typeof make>>, kind: string): Actor {
+  t.s.users.addMember(t.org.id, t.user.id, t.role(kind));
+  return {
+    kind: "user",
+    userId: t.user.id,
+    roleId: t.role(kind),
+    permissions: t.s.roles.for(t.role(kind)),
+    sessionId: "s",
+    orgId: t.org.id,
+  };
+}
+
+const refusal = (t: Awaited<ReturnType<typeof make>>, actor: Actor, kind = "viewer") =>
+  t.invites.create(actor, { email: "new@example.com", roleId: t.role(kind) }).then(
+    () => "sent",
+    (e: unknown) => (e instanceof AppError ? e.code : String(e)),
+  );
+
+test.each([
+  ["removed", (t: Awaited<ReturnType<typeof make>>) => t.s.users.removeMember(t.org.id, t.user.id)],
+  [
+    "demoted",
+    (t: Awaited<ReturnType<typeof make>>) =>
+      t.s.users.setMemberRole(t.org.id, t.user.id, t.role("viewer")),
+  ],
+  [
+    "disabled",
+    (t: Awaited<ReturnType<typeof make>>) => t.s.users.update(t.user.id, { disabled: true }),
+  ],
+])("a request in flight mints no invite once its admin is %s", async (_, change) => {
+  const t = await make();
+  const stale = resolved(t, "admin");
+  expect(await refusal(t, stale)).toBe("sent");
+  change(t);
+  expect(await refusal(t, stale, "member")).toBe("forbidden");
+  expect(t.invites.list(t.org.id).invites.map((i) => i.role.kind)).toEqual(["viewer"]);
+  expect(t.sent).toHaveLength(1);
+});
+
+test("a request in flight mints no invite once its token is revoked", async () => {
+  const t = await make();
+  t.s.tokensRepo.revoke("tok");
+  expect(await refusal(t, t.admin)).toBe("forbidden");
+  expect(await refusal(t, tokenActor("never", ["admin"], t.org.id))).toBe("forbidden");
+  expect(t.invites.list(t.org.id).invites).toEqual([]);
+});
 
 const codeOf = (fn: () => unknown) => {
   try {

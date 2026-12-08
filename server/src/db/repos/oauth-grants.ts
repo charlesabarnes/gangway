@@ -241,6 +241,15 @@ export class OAuthGrantsRepo {
     );
   }
 
+  ownerIn(orgId: string, userId: string): boolean {
+    const row = this.#db.get(
+      `SELECT 1 AS ok FROM memberships m JOIN users u ON u.id = m.user_id
+        WHERE m.org_id = $orgId AND m.user_id = $userId AND u.disabled = 0`,
+      { orgId, userId },
+    );
+    return row != null;
+  }
+
   revokeAllFor(userId: string, now: number = this.#now()): number {
     return this.#db.run(
       "UPDATE oauth_grants SET revoked_at = $now WHERE user_id = $u AND revoked_at IS NULL",

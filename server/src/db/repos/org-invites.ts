@@ -1,6 +1,8 @@
 import { must } from "@gangway/shared/must";
 import type { OrgInvite } from "@gangway/shared/orgs-api";
+import type { Scope, SecretTargets } from "@gangway/shared/permissions";
 import type { Db } from "../types.ts";
+import { parseTargets } from "./mappers.ts";
 
 export type InviteRecord = OrgInvite & { orgId: string };
 
@@ -12,6 +14,13 @@ export type CreateInvite = {
   tokenHash: string;
   invitedBy: string;
   expiresAt: number;
+};
+
+export type InviteCredential = {
+  ownerId: string | null;
+  live: boolean;
+  scopes: Scope[];
+  secretTargets: SecretTargets | null;
 };
 
 type Row = {
@@ -92,6 +101,34 @@ export class OrgInvitesRepo {
       now: this.#now(),
     }) as Row | undefined;
     return r ? toInvite(r) : undefined;
+  }
+
+  tokenBehind(orgId: string, id: string): InviteCredential | undefined {
+    const r = this.#db.get(
+      `SELECT user_id, scopes, secret_targets,
+              revoked_at IS NULL AND (expires_at IS NULL OR expires_at > $now) AS live
+         FROM api_tokens WHERE id = $id AND org_id = $orgId`,
+      { id, orgId, now: this.#now() },
+    ) as
+      | { user_id: string | null; scopes: string; secret_targets: string | null; live: number }
+      | undefined;
+    return (
+      r && {
+        ownerId: r.user_id,
+        live: r.live === 1,
+        scopes: JSON.parse(r.scopes) as Scope[],
+        secretTargets: parseTargets(r.secret_targets),
+      }
+    );
+  }
+
+  grantBehind(orgId: string, id: string): InviteCredential | undefined {
+    const r = this.#db.get(
+      `SELECT user_id, revoked_at IS NULL AND absolute_expires_at > $now AS live
+         FROM oauth_grants WHERE id = $id AND org_id = $orgId`,
+      { id, orgId, now: this.#now() },
+    ) as { user_id: string; live: number } | undefined;
+    return r && { ownerId: r.user_id, live: r.live === 1, scopes: [], secretTargets: null };
   }
 
   revoke(orgId: string, id: string): InviteRecord | undefined {

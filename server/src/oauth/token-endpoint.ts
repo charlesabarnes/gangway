@@ -135,9 +135,11 @@ export class TokenEndpoint {
     this.#codes.set(code, c);
   }
 
-  forgetFor(userId: string): void {
+  forgetFor(userId: string, orgId?: string): void {
     for (const [k, c] of this.#codes) {
-      if (c.userId === userId) {
+      // A used code stays, so replaying it still revokes the grant it made.
+      const theirs = orgId === undefined || (c.actor.orgId === orgId && !c.used);
+      if (c.userId === userId && theirs) {
         this.#codes.delete(k);
       }
     }
@@ -204,6 +206,10 @@ export class TokenEndpoint {
       throw new OAuthError("invalid_target", `tokens here are only for ${c.resource}`);
     }
     checkVerifier(c, form);
+    if (!this.#d.grants.ownerIn(c.actor.orgId, c.userId)) {
+      this.#codes.delete(raw);
+      throw new OAuthError("invalid_grant", "the account behind this code is no longer in its org");
+    }
     c.used = true;
 
     const t = this.#issue();

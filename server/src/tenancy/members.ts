@@ -33,6 +33,7 @@ export type OrgMembersDeps = {
   orgs: Pick<OrgsRepo, "get">;
   permissionsOf: PermissionsOf;
   audit: AuditSink;
+  onRemoved?: ((orgId: string, userId: string) => void) | undefined;
 };
 
 const LAST_ADMIN = "this is the org's last enabled admin; make someone else an admin first";
@@ -72,6 +73,7 @@ export class OrgMembers {
       users.removeMember(actor.orgId, userId);
       return roleId;
     });
+    this.#d.onRemoved?.(actor.orgId, userId);
     audit.record(actor, "org.member.removed", userId, {
       old: { email: users.get(userId)?.email, roleId },
     });

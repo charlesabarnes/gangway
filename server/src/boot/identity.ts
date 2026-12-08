@@ -105,7 +105,7 @@ export function createIdentity({ db, repos, audit, origin, settings, logger }: C
   // Off counts only while the provider is set up, so a half-finished setup never locks anyone out.
   const passwordLogin = () => settings.get(SETTINGS.passwordLogin) || !sso.configured;
   return {
-    ...orgPeople({ db, repos, audit, origin }, roles, mailer, sessions),
+    ...orgPeople({ db, repos, audit, origin }, { roles, mailer, sessions, oauth }),
     roles,
     sessions,
     oauth,
@@ -121,9 +121,7 @@ export function createIdentity({ db, repos, audit, origin, settings, logger }: C
 
 function orgPeople(
   { db, repos, audit, origin }: Pick<Core, "db" | "repos" | "audit" | "origin">,
-  roles: RolePermissions,
-  mailer: Mailer,
-  sessions: Sessions,
+  { roles, mailer, sessions, oauth }: Pick<Identity, "roles" | "mailer" | "sessions" | "oauth">,
 ): Pick<Identity, "invites" | "members" | "orgs"> {
   const people = {
     db,
@@ -141,7 +139,12 @@ function orgPeople(
       mailer,
       appOrigin: () => origin("app"),
     }),
-    members: new OrgMembers(people),
+    members: new OrgMembers({
+      ...people,
+      onRemoved: (orgId, userId) => {
+        oauth.forgetCodesFor(userId, orgId);
+      },
+    }),
     orgs: new OrgSwitch({ users: repos.users, sessions, audit }),
   };
 }

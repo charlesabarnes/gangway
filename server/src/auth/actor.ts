@@ -122,13 +122,17 @@ export function workflowActor(
   };
 }
 
-export const can = (actor: Actor, needed: Permission): boolean => actor.permissions.has(needed);
+export type Holder = Pick<Actor, "orgId" | "permissions">;
 
-export function beyond(actor: Actor, wanted: Iterable<Permission>): Permission[] {
+export const can = (actor: Holder, needed: Permission): boolean => actor.permissions.has(needed);
+
+export function beyond(actor: Holder, wanted: Iterable<Permission>): Permission[] {
   return [...wanted].filter(
     (p) => !can(actor, p) && !(actor.orgId !== HOME_ORG_ID && INSTANCE_PERMISSIONS.has(p)),
   );
 }
+
+export const OAUTH_TOKEN_PREFIX = "oauth:";
 
 export function actorId(a: Actor): string {
   switch (a.kind) {
