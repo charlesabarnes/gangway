@@ -66,8 +66,10 @@ export class WindowLimiter {
 export class Bounded<V> {
   readonly #max: number;
   readonly #map = new Map<string, V>();
-  constructor(max: number) {
+  readonly #keep: (v: V) => boolean;
+  constructor(max: number, keep: (v: V) => boolean = () => false) {
     this.#max = max;
+    this.#keep = keep;
   }
   get(k: string): V | undefined {
     return this.#map.get(k);
@@ -75,10 +77,14 @@ export class Bounded<V> {
   set(k: string, v: V): void {
     this.#map.delete(k);
     this.#map.set(k, v);
-    if (this.#map.size > this.#max) {
-      const oldest = this.#map.keys().next();
-      if (!oldest.done) {
-        this.#map.delete(oldest.value);
+    if (this.#map.size <= this.#max) {
+      return;
+    }
+    const hard = this.#map.size > this.#max * 2;
+    for (const [key, value] of this.#map) {
+      if (key !== k && (hard || !this.#keep(value))) {
+        this.#map.delete(key);
+        return;
       }
     }
   }
@@ -109,7 +115,7 @@ export class LoginLimiter {
     this.#now = now;
     // Separate bounds, so spraying many addresses cannot evict an account's lock.
     this.#ips = new Bounded(this.#o.maxKeys);
-    this.#emails = new Bounded(this.#o.maxKeys);
+    this.#emails = new Bounded(this.#o.maxKeys, (e) => e.lockedUntil > this.#now());
   }
 
   #recent(ip: string, now: number): number[] {

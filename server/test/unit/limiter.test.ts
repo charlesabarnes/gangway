@@ -58,6 +58,32 @@ describe("LoginLimiter", () => {
     expect(locks).toEqual([60, 120, 240, 480, 900, 900, 900]);
   });
 
+  test("spraying other addresses does not push a locked account out of memory", () => {
+    const { limiter } = make({ ipMax: 1_000_000, maxKeys: 10 });
+    for (let i = 0; i < 6; i++) {
+      limiter.fail("203.0.113.7", "ada@example.com");
+    }
+    for (let i = 0; i < 15; i++) {
+      limiter.fail("203.0.113.7", `junk${i}@example.com`);
+    }
+    expect(limiter.check("198.51.100.1", "ada@example.com")).toMatchObject({ reason: "email" });
+    expect(limiter.trackedKeys.emails).toBeLessThanOrEqual(20);
+  });
+
+  test("a memory full of locked accounts still counts failures for another one", () => {
+    const { limiter } = make({ ipMax: 1_000_000, maxKeys: 10 });
+    for (let account = 0; account < 10; account++) {
+      for (let i = 0; i < 5; i++) {
+        limiter.fail(`198.51.100.${i}`, `locked${account}@example.com`);
+      }
+    }
+    for (let i = 0; i < 5; i++) {
+      expect(limiter.check(`203.0.113.${i}`, "ada@example.com").ok).toBe(true);
+      limiter.fail(`203.0.113.${i}`, "ada@example.com");
+    }
+    expect(limiter.check("203.0.113.99", "ada@example.com")).toMatchObject({ reason: "email" });
+  });
+
   test("the account lock holds no matter which address asks", () => {
     const { limiter } = make();
     for (let i = 0; i < 5; i++) {

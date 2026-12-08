@@ -2,8 +2,8 @@ import type { Role } from "@gangway/shared/domain";
 import { ALL_PERMISSIONS, PERMISSIONS, type Permission } from "@gangway/shared/permissions";
 import type { AuditSink } from "../audit/audit.ts";
 import type { RolesRepo } from "../db/repos/roles.ts";
-import { conflict, notFound } from "../errors.ts";
-import type { Actor } from "./actor.ts";
+import { conflict, forbidden, notFound } from "../errors.ts";
+import { beyond, type Actor } from "./actor.ts";
 import { compareCodeUnits } from "../util/compare.ts";
 
 const EVERYTHING: ReadonlySet<Permission> = new Set(ALL_PERMISSIONS);
@@ -55,6 +55,11 @@ export class RolePermissions {
       throw conflict("the admin role always holds every permission and cannot be edited");
     }
     const old = [...this.for(roleId)].sort(compareCodeUnits);
+    const added = permissions.filter((p) => !old.includes(p));
+    const missing = actor ? beyond(actor, added) : [];
+    if (missing.length > 0) {
+      throw forbidden(`you cannot grant a permission you do not hold: ${missing.join(", ")}`);
+    }
     this.#repo.setPermissions(roleId, permissions);
     this.reload();
     const change = { old, new: [...this.for(roleId)].sort(compareCodeUnits) };

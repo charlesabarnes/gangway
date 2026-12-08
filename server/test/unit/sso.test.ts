@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ADMIN_ROLE_ID } from "@gangway/shared/permissions";
+import { ADMIN_ROLE_ID, ALL_PERMISSIONS } from "@gangway/shared/permissions";
 import { HOME_ORG_ID } from "../../src/db/repos/orgs.ts";
 import { PASSWORD } from "../helpers/accounts.ts";
 import { APP, CLIENT, ISSUER, keyPair, make, SECRET, withBo } from "../helpers/sso.ts";
@@ -179,7 +179,7 @@ describe("sign-in through an OpenID Connect provider", () => {
       kind: "user" as const,
       userId: user.id,
       roleId: user.roleId,
-      permissions: new Set<never>(),
+      permissions: new Set(ALL_PERMISSIONS),
       sessionId: "s",
       orgId: HOME_ORG_ID,
     };

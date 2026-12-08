@@ -3,7 +3,7 @@ import { CreateUserSchema, UpdateUserSchema } from "@gangway/shared/api";
 import type { Accounts } from "../../auth/accounts.ts";
 import type { EmailLinks } from "../../auth/links.ts";
 import type { Sso } from "../../auth/sso.ts";
-import { conflict, errorMessage, notFound } from "../../errors.ts";
+import { conflict, errorMessage } from "../../errors.ts";
 import { readJson } from "../problem.ts";
 import type { AppEnv } from "../env.ts";
 import { requirePermission } from "../middleware/auth.ts";
@@ -110,10 +110,7 @@ function emailLinkRoute(
       throw conflict(NO_MAIL);
     }
     const id = c.req.param("id");
-    const user = accounts.getUser(id);
-    if (!user) {
-      throw notFound(`no such user: ${id}`);
-    }
+    const user = accounts.managedBy(c.get("actor"), id);
     const label = ssoOnly(user.id);
     if (label !== null) {
       await links.sendSsoNotice(c.get("actor"), user, label);

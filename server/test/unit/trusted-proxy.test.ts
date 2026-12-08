@@ -12,6 +12,11 @@ describe("clientIpResolver", () => {
     expect(ip("172.17.0.2", "1.2.3.4")).toBe("172.17.0.2");
   });
 
+  test("an IPv4 visitor on a dual-stack listener keeps its own IPv4 address", () => {
+    expect(clientIpResolver([])("::ffff:203.0.113.9", null)).toBe("203.0.113.9");
+    expect(clientIpResolver(NPM)("::ffff:203.0.113.9", "1.2.3.4")).toBe("203.0.113.9");
+  });
+
   test("behind a trusted proxy the address the proxy saw is the visitor", () => {
     const ip = clientIpResolver(NPM);
     expect(ip("172.17.0.2", "198.51.100.7")).toBe("198.51.100.7");

@@ -25,7 +25,7 @@ export const unmap = (ip: string): string =>
 
 export function clientIpResolver(trusted: readonly string[]): ClientIpResolver {
   if (trusted.length === 0) {
-    return (peer) => peer;
+    return (peer) => unmap(peer);
   }
   const list = parseTrustedProxies(trusted);
   const isTrusted = (ip: string) => {
@@ -36,18 +36,18 @@ export function clientIpResolver(trusted: readonly string[]): ClientIpResolver {
   return (peer, forwardedFor) => {
     const direct = unmap(peer);
     if (!forwardedFor || !isTrusted(direct)) {
-      return peer;
+      return direct;
     }
     const hops = forwardedFor.split(",").map((h) => unmap(h.trim()));
     for (const hop of hops.toReversed()) {
       // Walking right to left, the first untrusted hop is the last one a trusted proxy vouched for.
       if (isIP(hop) === 0) {
-        return peer;
+        return direct;
       }
       if (!isTrusted(hop)) {
         return hop;
       }
     }
-    return peer;
+    return direct;
   };
 }

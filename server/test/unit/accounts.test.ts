@@ -237,6 +237,46 @@ describe("administering users", () => {
     );
   });
 
+  test("someone who manages users cannot hand out, or take over, a role above their own", async () => {
+    const s = await withAdmin();
+    s.roles.set("member", [...s.roles.for("member"), "users.manage"]);
+    await s.accounts.createUser(s.actor, {
+      email: "bob@example.com",
+      password: PASSWORD,
+      roleId: "member",
+    });
+    const { secret, user: bob } = await s.accounts.login("bob@example.com", PASSWORD, META);
+    const asBob = s.sessions.resolve(secret)!.actor;
+
+    await expect(s.accounts.updateUser(asBob, bob.id, { roleId: "admin" })).rejects.toMatchObject({
+      status: 403,
+    });
+    await expect(
+      s.accounts.updateUser(asBob, s.ada.id, { password: PASSWORD + "!" }),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      s.accounts.createUser(asBob, { email: "eve@example.com", roleId: "admin" }),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(() => s.roles.set("member", [...s.roles.for("member"), "roles.manage"], asBob)).toThrow(
+      "you do not hold",
+    );
+
+    const eve = await s.accounts.createUser(asBob, { email: "eve@example.com", roleId: "viewer" });
+    expect((await s.accounts.updateUser(asBob, eve.id, { roleId: "member" })).roleId).toBe(
+      "member",
+    );
+    expect(() => s.accounts.managedBy(asBob, s.ada.id)).toThrow("you do not");
+    expect(s.accounts.managedBy(asBob, eve.id).id).toBe(eve.id);
+
+    // Promoted while the new password is still being hashed.
+    const reset = s.accounts.updateUser(asBob, eve.id, { password: PASSWORD + "!" });
+    await s.accounts.updateUser(s.actor, eve.id, { roleId: "admin" });
+    await expect(reset).rejects.toMatchObject({ status: 403 });
+    expect(await s.accounts.login("eve@example.com", PASSWORD + "!", META).catch(() => null)).toBe(
+      null,
+    );
+  });
+
   test("a role change applies to an open session on its next request", async () => {
     const s = await withAdmin();
     const bob = await s.accounts.createUser(s.actor, {

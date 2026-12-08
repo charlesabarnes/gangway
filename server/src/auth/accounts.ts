@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { User } from "@gangway/shared/domain";
 import { must } from "@gangway/shared/must";
-import { ADMIN_ROLE_ID } from "@gangway/shared/permissions";
+import { ADMIN_ROLE_ID, type Permission } from "@gangway/shared/permissions";
 import type { AuditSink } from "../audit/audit.ts";
 import type { RolesRepo } from "../db/repos/roles.ts";
 import type { UserIdentitiesRepo } from "../db/repos/user-identities.ts";
@@ -17,7 +17,7 @@ import {
   unprocessable,
 } from "../errors.ts";
 import { ulid } from "../util/ulid.ts";
-import type { Actor } from "./actor.ts";
+import { beyond, type Actor } from "./actor.ts";
 import type { LoginLimiter } from "./limiter.ts";
 import type { Passwords } from "./password.ts";
 import type { Sessions } from "./sessions.ts";
@@ -38,6 +38,8 @@ export type AccountsDeps = {
   limiter: LoginLimiter;
   audit: AuditSink;
   onCredentialsRevoked?: ((userId: string) => void) | undefined;
+  onLinksStale?: ((userId: string) => void) | undefined;
+  permissionsOf?: ((roleId: string) => ReadonlySet<Permission>) | undefined;
   /** Hosted: someone new the provider vouches for gets an org of their own. */
   signup?: Signup | undefined;
   now?: () => number;
@@ -55,6 +57,15 @@ export class Accounts {
   constructor(d: AccountsDeps) {
     this.#d = d;
     this.#now = d.now ?? Date.now;
+  }
+
+  #mayManage(actor: Actor, roleId: string): void {
+    const missing = beyond(actor, this.#d.permissionsOf?.(roleId) ?? []);
+    if (missing.length > 0) {
+      throw forbidden(
+        `the ${roleId} role holds permissions you do not, so you cannot give it or manage an account that has it`,
+      );
+    }
   }
 
   async login(email: string, password: string, meta: RequestMeta): Promise<LoggedIn> {
@@ -147,6 +158,7 @@ export class Accounts {
       identities.link(identity.issuer, identity.subject, found.id);
       if (found.invited) {
         users.clearInvited(found.id);
+        this.#d.onLinksStale?.(found.id);
       }
       return { user: must(users.get(found.id), "the user just read") };
     });
@@ -220,6 +232,21 @@ export class Accounts {
     return this.#d.users.get(id);
   }
 
+  /** The user, when they are a member of the actor's org; another org's people are not named. */
+  memberFor(actor: Actor, id: string): User {
+    const user = this.#d.users.get(id);
+    if (!user || !this.#d.users.orgsOf(id).includes(actor.orgId)) {
+      throw notFound(`no such user: ${id}`);
+    }
+    return user;
+  }
+
+  managedBy(actor: Actor, id: string): User {
+    const user = this.memberFor(actor, id);
+    this.#mayManage(actor, user.roleId);
+    return user;
+  }
+
   isSsoOnly(id: string): boolean {
     return this.#d.users.isSsoOnly(id);
   }
@@ -236,10 +263,12 @@ export class Accounts {
     if (!roles.get(input.roleId)) {
       throw unprocessable(`no such role: ${input.roleId}`);
     }
+    this.#mayManage(actor, input.roleId);
     const invited = input.password === undefined && input.sso !== true;
     // A random password nobody knows, so the NOT NULL columns hold a hash that never matches.
     const credentials = await passwords.hash(input.password ?? randomBytes(32).toString("base64"));
     const user = db.transaction(() => {
+      this.#mayManage(actor, input.roleId);
       if (users.getByEmail(input.email)) {
         throw conflict("an account with that email already exists");
       }
@@ -272,14 +301,20 @@ export class Accounts {
     if (patch.roleId !== undefined && !roles.get(patch.roleId)) {
       throw unprocessable(`no such role: ${patch.roleId}`);
     }
+    const check = (): User => {
+      const user = this.managedBy(actor, id);
+      if (patch.roleId !== undefined) {
+        this.#mayManage(actor, patch.roleId);
+      }
+      return user;
+    };
+    check();
     const credentials =
       patch.password === undefined ? undefined : await passwords.hash(patch.password);
 
     const { before, after } = db.transaction(() => {
-      const before = users.get(id);
-      if (!before) {
-        throw notFound(`no such user: ${id}`);
-      }
+      // Again, now that nothing awaits: the account may have been promoted during the hash.
+      const before = check();
       // Checked inside the transaction so two admins demoting each other cannot both succeed.
       const isAdminNow = before.roleId === ADMIN_ROLE_ID && !before.disabled;
       const stopsBeingOne =
@@ -339,7 +374,11 @@ export class Accounts {
       limiter.fail(meta.ip, user.email);
       throw new AppError("forbidden", "the current password is wrong");
     }
-    users.setPassword(user.id, await passwords.hash(next));
+    const credentials = await passwords.hash(next);
+    this.#d.db.transaction(() => {
+      users.setPassword(user.id, credentials);
+      this.#d.onLinksStale?.(user.id);
+    });
     sessions.revokeAllFor(user.id, actor.sessionId);
     audit.record(actor, "auth.password.changed", user.id);
   }
