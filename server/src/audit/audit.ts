@@ -21,6 +21,7 @@ export type AuditAction =
   | "project.production"
   | "domain.claimed"
   | "domain.verified"
+  | "domain.displaced"
   | "domain.removed"
   | "preview.env.changed"
   | "auth.setup"

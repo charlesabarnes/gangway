@@ -79,7 +79,7 @@ const TOOLS: Record<string, (v: Org) => Aim[]> = {
     ...each(v, (preview) => ({ target: { preview } })),
     { args: { target: { project: v.holds.project!.slug } }, refused: true },
     { args: { target: { org: true } }, refused: false },
-    { args: { claim: v.holds.domain!.name, target: { org: true } }, refused: true },
+    { args: { claim: v.holds.domain!.name, target: { org: true } }, refused: false },
   ],
   secrets: (v) => [
     { args: { target: { project: v.holds.project!.slug }, set: { X: "1" } }, refused: true },

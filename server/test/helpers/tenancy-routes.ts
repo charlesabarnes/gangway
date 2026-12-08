@@ -216,12 +216,11 @@ export const ROUTES: Record<string, Rule> = {
   ),
   "GET /v1/domains": list(),
   "POST /v1/domains": own(
-    "another org's domain cannot be claimed again",
+    "a claim on a name another org has not proven is the caller's own",
     (v) => ({
       name: v.holds.domain?.name ?? "none.example.com",
       kind: "wildcard",
     }),
-    true,
   ),
   "DELETE /v1/domains/:id": victim(),
   "POST /v1/domains/:id/check": victim({}),

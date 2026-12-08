@@ -4,9 +4,10 @@ import type { AppEnv } from "../../src/app/env.ts";
 import { errorHandler } from "../../src/app/problem.ts";
 import { domainRoutes } from "../../src/app/routes/domains.ts";
 import type { Actor } from "../../src/auth/actor.ts";
-import { DomainsRepo, ProjectsRepo } from "../../src/db/repos/index.ts";
+import { DomainsRepo, OrgsRepo, ProjectsRepo } from "../../src/db/repos/index.ts";
 import {
   CLAIM_PATIENCE_MS,
+  MAX_UNPROVEN_CLAIMS,
   checkDomain,
   checkDue,
   claimDomain,
@@ -19,6 +20,7 @@ import { MemorySettingsStore, Settings } from "../../src/settings.ts";
 import { silentLogger } from "../helpers/logger.ts";
 import { ACTOR, setupPreviewContext } from "../helpers/preview-context.ts";
 import { HOME_ORG_ID } from "../../src/db/repos/orgs.ts";
+import { withOrg } from "../../src/tenancy/scope.ts";
 
 const CONTROL = "gw.test";
 const HERE = "203.0.113.7";
@@ -222,6 +224,81 @@ describe("checking", () => {
     s.fake.a.set("www.shop.example", HERE);
     expect(await checkDomain(s.deps, claim)).toMatchObject({ status: "active", routingOk: true });
     expect(s.registry.aliasTarget("www.shop.example")).toBe(preview.id);
+  });
+});
+
+describe("two orgs and one name", () => {
+  const OTHER = "org-b";
+  const other: Actor = { ...ACTOR, orgId: OTHER };
+  const prove = (s: ReturnType<typeof setup>, name: string, claimId: string) =>
+    s.fake.cname.set(`_acme-challenge.${name}`, `${claimId}.acme.${CONTROL}`);
+  function two() {
+    const s = setup();
+    new OrgsRepo(s.db).create({ id: OTHER, slug: "bee", name: "Bee" });
+    s.projects.create({ orgId: OTHER, id: "p2", name: "bee", slug: "bee" });
+    const claim = (actor: Actor, name: string, kind: "wildcard" | "exact" = "wildcard") =>
+      withOrg(actor.orgId, () => {
+        const project = s.projects.get(actor.orgId === OTHER ? "p2" : "p1")!;
+        const target = kind === "exact" ? ({ kind: "project", project } as const) : ORG;
+        return claimDomain(s.deps, actor, target, { name, kind });
+      });
+    return { ...s, claim };
+  }
+
+  test("a claim nobody has proven keeps no other org off the name", async () => {
+    const s = two();
+    s.claim(ACTOR, "client.com");
+    const theirs = s.claim(other, "client.com");
+    expect(() => s.claim(other, "client.com")).toThrow(/already claimed/);
+    prove(s, "client.com", theirs.claimId);
+    expect((await checkDomain(s.deps, s.domains.get(theirs.id)!)).status).toBe("active");
+    const seenBy = (org: string) => withOrg(org, () => s.registry.availableTo(null));
+    expect(seenBy(OTHER)).toContain("client.com");
+    expect(seenBy(HOME_ORG_ID)).not.toContain("client.com");
+  });
+
+  test("a proven claim does, on the name and around it", async () => {
+    const s = two();
+    const mine = s.claim(ACTOR, "client.com");
+    prove(s, "client.com", mine.claimId);
+    await checkDomain(s.deps, s.domains.get(mine.id)!);
+    expect(() => s.claim(other, "client.com")).toThrow(/already claimed/);
+    expect(() => s.claim(other, "shop.client.com", "exact")).toThrow();
+  });
+
+  test("the record moving to another claim hands the name over", async () => {
+    const s = two();
+    const mine = s.claim(ACTOR, "client.com");
+    const theirs = s.claim(other, "client.com");
+    prove(s, "client.com", mine.claimId);
+    await checkDomain(s.deps, s.domains.get(mine.id)!);
+    expect((await checkDomain(s.deps, s.domains.get(theirs.id)!)).status).toBe("pending");
+
+    prove(s, "client.com", theirs.claimId);
+    expect((await checkDomain(s.deps, s.domains.get(theirs.id)!)).status).toBe("active");
+    expect(s.domains.get(mine.id)).toMatchObject({ status: "failed", routingOk: false });
+    expect(s.audit.page({ limit: 5, action: "domain.displaced" }).entries).toHaveLength(1);
+  });
+
+  test("proving a name inside another org's proven wildcard changes nothing", async () => {
+    const s = two();
+    const theirs = s.claim(other, "shop.client.com", "exact");
+    const mine = s.claim(ACTOR, "client.com");
+    prove(s, "client.com", mine.claimId);
+    await checkDomain(s.deps, s.domains.get(mine.id)!);
+    prove(s, "shop.client.com", theirs.claimId);
+    const after = await checkDomain(s.deps, s.domains.get(theirs.id)!);
+    expect(after.status).toBe("pending");
+    expect(after.lastError).toContain("client.com");
+  });
+
+  test("an org holds only so many claims it has not proven", () => {
+    const s = two();
+    for (let i = 0; i < MAX_UNPROVEN_CLAIMS; i++) {
+      s.claim(other, `n${i}.example`);
+    }
+    expect(() => s.claim(other, "more.example")).toThrow(/still waiting/);
+    expect(s.claim(ACTOR, "more.example").status).toBe("pending");
   });
 });
 
