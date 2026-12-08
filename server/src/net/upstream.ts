@@ -10,6 +10,7 @@ export type UpstreamOptions = {
   limits: Limits;
   timeoutMs: number;
   publicPort: number;
+  sharedDomains?: (() => readonly string[]) | undefined;
 };
 
 export interface Upstream {
@@ -72,7 +73,7 @@ export class NodeHttpUpstream implements Upstream {
           agent: this.#agent,
         },
         (cres) => {
-          resolve(toResponse(cres, entry));
+          resolve(toResponse(cres, entry, this.#o.sharedDomains));
         },
       );
 
@@ -96,7 +97,11 @@ export class NodeHttpUpstream implements Upstream {
   }
 }
 
-function toResponse(cres: http.IncomingMessage, entry: RouteEntry): Response {
+function toResponse(
+  cres: http.IncomingMessage,
+  entry: RouteEntry,
+  sharedDomains?: () => readonly string[],
+): Response {
   const out = new Headers();
   for (const [k, v] of Object.entries(cres.headers)) {
     if (v === undefined) {
@@ -132,7 +137,10 @@ function toResponse(cres: http.IncomingMessage, entry: RouteEntry): Response {
   });
   return new Response(cres.statusCode === 204 || cres.statusCode === 304 ? null : body, {
     status: cres.statusCode ?? 502,
-    headers: buildResponseHeaders(out, { unlisted: entry.visibility === "unlisted" }),
+    headers: buildResponseHeaders(out, {
+      unlisted: entry.visibility === "unlisted",
+      sharedDomains,
+    }),
   });
 }
 
