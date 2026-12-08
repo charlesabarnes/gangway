@@ -148,6 +148,7 @@ function dispatchDeps(
     },
     gone: (host, previewId) => ctx.blocks?.gone(host, previewId) ?? false,
     logTailFor: (id) => ctx.logs.tail(id, 50),
+    publicPort: d.config.publicPort,
     clientIpFor: clientIpFor(d, resolveClientIp),
     onProxied: (entry) => {
       table.touch(entry.hostname, Date.now());

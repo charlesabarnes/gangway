@@ -42,24 +42,43 @@ export function capBody(
   entry?: RouteEntry,
 ): ReadableStream<Uint8Array> {
   let seen = 0;
-  return body.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, ctrl) {
-        seen += chunk.byteLength;
+  let counted = true;
+  // Once, however the body ends: an aborted upload that stayed counted leaves the preview "busy" for good.
+  const uncount = () => {
+    if (counted && entry) {
+      entry.bytesInFlight = Math.max(0, entry.bytesInFlight - seen);
+    }
+    counted = false;
+  };
+  const reader = body.getReader();
+  return new ReadableStream<Uint8Array>({
+    async pull(ctrl) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          uncount();
+          ctrl.close();
+          return;
+        }
+        seen += value.byteLength;
         if (entry) {
-          entry.bytesInFlight += chunk.byteLength;
+          entry.bytesInFlight += value.byteLength;
         }
         if (seen > max) {
+          uncount();
+          void reader.cancel().catch(() => undefined);
           ctrl.error(new BodyTooLarge(max));
           return;
         }
-        ctrl.enqueue(chunk);
-      },
-      flush() {
-        if (entry) {
-          entry.bytesInFlight = Math.max(0, entry.bytesInFlight - seen);
-        }
-      },
-    }),
-  );
+        ctrl.enqueue(value);
+      } catch (e) {
+        uncount();
+        ctrl.error(e);
+      }
+    },
+    cancel(reason) {
+      uncount();
+      return reader.cancel(reason);
+    },
+  });
 }

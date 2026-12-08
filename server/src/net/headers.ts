@@ -28,6 +28,9 @@ const FORWARDED = [
   "x-forwarded-host",
   "x-forwarded-port",
   "forwarded",
+  "x-real-ip",
+  "true-client-ip",
+  "cf-connecting-ip",
 ];
 
 export type ForwardContext = {

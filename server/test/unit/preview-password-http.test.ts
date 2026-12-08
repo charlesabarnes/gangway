@@ -18,7 +18,8 @@ describe("PUT /v1/previews/:id/password", () => {
       "generated",
     );
     const lines = t.ctx.logs
-      .tail(p.id, 500)
+      .read(p.id)
+      .map((l) => l.line)
       .filter((l) => l.includes("preview password (generated"));
     expect(lines).toHaveLength(1);
     const plain = /: ([a-z0-9-]{19})$/.exec(lines[0]!)![1]!;

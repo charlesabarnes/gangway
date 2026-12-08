@@ -102,6 +102,12 @@ function toResponse(cres: http.IncomingMessage, entry: RouteEntry): Response {
     if (v === undefined) {
       continue;
     }
+    if (Array.isArray(v) && k === "set-cookie") {
+      for (const cookie of v) {
+        out.append(k, cookie);
+      }
+      continue;
+    }
     out.set(k, Array.isArray(v) ? v.join(", ") : v);
   }
   const body = new ReadableStream<Uint8Array>({
@@ -132,19 +138,26 @@ function toResponse(cres: http.IncomingMessage, entry: RouteEntry): Response {
 
 async function sendBody(creq: http.ClientRequest, body: ReadableStream<Uint8Array>): Promise<void> {
   const reader = body.getReader();
+  // The reader owns the stream: a dead request cancels through it and ends a wait for drain.
+  const closed = new Promise<void>((r) => creq.once("close", r));
+  void closed.then(() => reader.cancel().catch(() => undefined));
   try {
     for (;;) {
       const { done, value } = await reader.read();
-      if (done) {
+      if (done || creq.destroyed) {
         break;
       }
       if (!creq.write(value)) {
-        await new Promise((r) => creq.once("drain", r));
+        await Promise.race([new Promise((r) => creq.once("drain", r)), closed]);
       }
     }
-    creq.end();
+    if (!creq.destroyed) {
+      creq.end();
+    }
   } catch (e) {
     creq.destroy(e as Error);
+  } finally {
+    void reader.cancel().catch(() => undefined);
   }
 }
 

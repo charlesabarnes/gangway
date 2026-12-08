@@ -6,6 +6,9 @@ export type WsData = {
   path: string;
   protocol?: string | undefined;
   cookie?: string | undefined;
+  origin?: string | undefined;
+  clientIp?: string | undefined;
+  port?: number | undefined;
   /** Counts the socket out of its client's allowance. */
   release?: (() => void) | undefined;
 };
@@ -19,14 +22,21 @@ export const wsRelay = {
   idleTimeout: 300,
 
   open(ws: ServerWebSocket<WsData>) {
-    const { entry, path, protocol, cookie } = ws.data;
+    const { entry, path, protocol, cookie, origin, clientIp, port } = ws.data;
     const url = `ws://${entry.upstreamHost}:${entry.upstreamPort}${path}`;
-    const headers: Record<string, string> = { host: entry.hostname };
-    if (cookie) {
-      headers["cookie"] = cookie;
-    }
-
-    const upstream = protocol ? new WebSocket(url, protocol) : new WebSocket(url);
+    const headers: Record<string, string> = {
+      host: entry.hostname,
+      "x-forwarded-host": entry.hostname,
+      "x-forwarded-proto": "https",
+      ...(cookie ? { cookie } : {}),
+      ...(origin ? { origin } : {}),
+      ...(clientIp ? { "x-forwarded-for": clientIp } : {}),
+      ...(port ? { "x-forwarded-port": String(port) } : {}),
+    };
+    const upstream = new WebSocket(url, {
+      headers,
+      ...(protocol ? { protocols: [protocol] } : {}),
+    });
     upstream.binaryType = "arraybuffer";
 
     const relay: Relay = { upstream, pending: [] };

@@ -96,6 +96,7 @@ export function logGenerated(
     previewId,
     "system",
     `preview password (generated, shown only in this log): ${password}`,
+    { private: true },
   );
 }
 

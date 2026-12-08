@@ -65,6 +65,7 @@ export type DispatchDeps = {
   logTailFor?: (previewId: string) => string[];
   logUrlFor?: (previewId: string) => string | undefined;
   clientIpFor: (req: Request) => string;
+  publicPort?: number | undefined;
   onProxied?: (entry: RouteEntry) => void;
   /** The gangway watermark: what a preview's pages carry (the mark, a report link, nothing) and its script. */
   watermark?:
