@@ -172,6 +172,9 @@ export async function manageDomains(d: ToolDeps, actor: Actor, args: DomainsArgs
   const c = claimDeps(d);
   const t = targetOf(d, actor, args.target);
   const notes: string[] = [];
+  if (args.check) {
+    assertMayManage(c, actor, t.kind, t.kind === "preview" ? t.preview.id : null);
+  }
   if (args.claim !== undefined) {
     const wildcard = args.claim.startsWith("*.");
     const name = DomainNameSchema.parse(wildcard ? args.claim.slice(2) : args.claim);
@@ -197,7 +200,6 @@ export async function manageDomains(d: ToolDeps, actor: Actor, args: DomainsArgs
     notes.push(`production is now ${args.production ?? "none"}`);
   }
   if (args.check) {
-    assertMayManage(c, actor, t.kind, t.kind === "preview" ? t.preview.id : null);
     for (const v of domainsOf(c, t)) {
       await checkDomain(c, v, actor);
     }

@@ -291,3 +291,22 @@ test("an org sees and changes only its own settings, and they never reach anothe
   expect(value(await read(home), "previews.watermark")).toBe(true);
   expect(value(await read(home), "baseDomain")).not.toBe("evil.example.com");
 });
+
+test("only the home org takes pull requests from the server's GitHub App", async () => {
+  const { home, other } = await twoOrgs();
+  const patch = (body: unknown): RequestInit => ({ ...post(body), method: "PATCH" });
+  const app = { name: "web", repository: "acme/web", prTrigger: "webhook" };
+  expect((await other("/v1/projects", post(app))).status).toBe(403);
+  const listed = (await (await other("/v1/projects")).json()) as { projects: unknown[] };
+  expect(listed.projects).toEqual([]);
+
+  expect((await other("/v1/projects", post({ ...app, prTrigger: "workflow" }))).status).toBe(201);
+  expect((await other("/v1/projects/web", patch({ prTrigger: "webhook" }))).status).toBe(403);
+  const kept = (await (await other("/v1/projects/web")).json()) as {
+    project: { prTrigger: string };
+  };
+  expect(kept.project.prTrigger).toBe("workflow");
+  expect(
+    (await home("/v1/projects", post({ ...app, name: "api", repository: "acme/api" }))).status,
+  ).toBe(201);
+});

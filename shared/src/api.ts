@@ -272,7 +272,7 @@ export const RepositorySchema = z
   .trim()
   .regex(/^[\w.-]+\/[\w.-]+$/, "a repository is owner/name");
 const prTrigger = z.enum(["workflow", "webhook"]);
-const ProjectNameSchema = z
+export const ProjectNameSchema = z
   .string()
   .trim()
   .min(1)

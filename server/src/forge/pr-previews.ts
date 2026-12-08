@@ -55,12 +55,12 @@ export class PrPreviews {
     }
   }
 
-  projectFor(fr: ForgeRepo): RepoProject | string {
+  projectFor(fr: ForgeRepo, builds = true): RepoProject | string {
     const existing = this.#d.repos.getByFullName(fr.forge, fr.fullName);
     if (!existing) {
       return `${fr.fullName} is not a gangway project; create one to preview its pull requests`;
     }
-    if (existing.orgId !== HOME_ORG_ID) {
+    if (builds && existing.orgId !== HOME_ORG_ID) {
       return `${fr.fullName} is not a gangway project; create one to preview its pull requests`;
     }
     if (existing.prTrigger !== "webhook") {
@@ -113,7 +113,7 @@ export class PrPreviews {
   }
 
   async #onClosed(pr: PullRequest): Promise<Outcome> {
-    const repo = this.projectFor(pr.repo);
+    const repo = this.projectFor(pr.repo, false);
     if (typeof repo === "string") {
       return { action: "ignored", reason: repo };
     }
@@ -135,7 +135,7 @@ export class PrPreviews {
         reason: `/preview ${ev.command} from ${ev.author || "someone"} (${ev.association}) on #${ev.number}`,
       };
     }
-    const repo = this.projectFor(ev.repo);
+    const repo = this.projectFor(ev.repo, ev.command !== "destroy");
     if (typeof repo === "string") {
       return { action: "ignored", reason: repo };
     }

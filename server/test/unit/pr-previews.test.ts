@@ -7,15 +7,18 @@ import { fixedPolicy } from "../../src/previews/policy.ts";
 import { silentLogger } from "../helpers/logger.ts";
 import { tempDb } from "../helpers/db.ts";
 import { ghRepo, pull, fakeForge, fakePreviews } from "../helpers/forge.ts";
-import { HOME_ORG_ID } from "../../src/db/repos/orgs.ts";
+import { HOME_ORG_ID, OrgsRepo } from "../../src/db/repos/orgs.ts";
 
 /** `project: false`: acme/web-app is no project yet. Otherwise it is one, taking pull requests by webhook. */
-function make(o: Parameters<typeof fakeForge>[0] & { project?: false } = {}) {
+function make(o: Parameters<typeof fakeForge>[0] & { project?: false; org?: string } = {}) {
   const { db } = tempDb();
   const repos = new ProjectsRepo(db);
+  if (o.org) {
+    new OrgsRepo(db).create({ id: o.org, slug: "tenant", name: "Tenant" });
+  }
   if (o.project !== false) {
     repos.create({
-      orgId: HOME_ORG_ID,
+      orgId: o.org ?? HOME_ORG_ID,
       id: "PRJ",
       name: "web-app",
       slug: "web-app",
@@ -36,7 +39,7 @@ function make(o: Parameters<typeof fakeForge>[0] & { project?: false } = {}) {
     policy: fixedPolicy(),
     logUrlFor: (id) => `https://app.preview.example.com/previews/${id}`,
   });
-  return { service, repos, ...f, ...p };
+  return { service, repos, db, ...f, ...p };
 }
 
 const updated = (
@@ -191,6 +194,36 @@ describe("the head moves", () => {
       action: "deployed",
       previewId: "P2",
     });
+  });
+});
+
+describe("a project outside the home org", () => {
+  const OTHER = "01TENANTORG000000000000000";
+  function elsewhere() {
+    return make({ org: OTHER });
+  }
+
+  test("gets no build from the App, on a push or on a command", async () => {
+    const t = elsewhere();
+    expect(await t.service.handle(updated())).toMatchObject({ action: "ignored" });
+    expect(await t.service.handle(command("deploy", "owner"))).toMatchObject({
+      action: "ignored",
+    });
+    expect(t.deploys).toEqual([]);
+    expect(t.credentials).toEqual([]);
+  });
+
+  test("still has a preview the App built before removed when its pull request closes", async () => {
+    const t = make();
+    const out = await t.service.handle(updated());
+    if (out.action !== "deployed") {
+      throw new Error();
+    }
+    t.settle("P1", "awake");
+    await out.settled;
+    new OrgsRepo(t.db).create({ id: OTHER, slug: "tenant", name: "Tenant" });
+    t.db.run("UPDATE projects SET org_id = $org", { org: OTHER });
+    expect(await t.service.handle(closed())).toEqual({ action: "destroyed", previewId: "P1" });
   });
 });
 
