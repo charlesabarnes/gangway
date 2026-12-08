@@ -124,7 +124,7 @@ export class McpSurface {
         }
         const names = await secretUploads.receive(c.req.param("id"), c.req.raw.body);
         return c.text(
-          `received ${names.length} secret${names.length === 1 ? "" : "s"}: ${names.join(", ")}\nnow call secrets (or deploy) with upload: "${c.req.param("id")}"\n`,
+          `received ${names.length} secret${names.length === 1 ? "" : "s"}: ${names.join(", ")}\nnow call set_secrets with upload: "${c.req.param("id")}", or deploy with secretsUpload\n`,
           201,
         );
       });

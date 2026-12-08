@@ -1,6 +1,6 @@
 ---
 name: setup-pr-previews
-description: Set up gangway pull-request previews for the GitHub repository in the current directory, so every PR gets its own URL on the user's gangway server. Connects the repo to gangway with the MCP project tool, adds a Dockerfile if the repo has none, commits the generated GitHub Actions workflow on a branch and opens a PR that proves it works. Also sets up a branch deploy, where every push to a branch such as main rebuilds the project's production in place at one fixed address. Use when the user asks for PR previews, preview deployments, review apps, or deploying a branch on push to gangway for a repo.
+description: Set up gangway pull-request previews for the GitHub repository in the current directory, so every PR gets its own URL on the user's gangway server. Connects the repo to gangway with the MCP connect_project tool, adds a Dockerfile if the repo has none, commits the generated GitHub Actions workflow on a branch and opens a PR that proves it works. Also sets up a branch deploy, where every push to a branch such as main rebuilds the project's production in place at one fixed address. Use when the user asks for PR previews, preview deployments, review apps, or deploying a branch on push to gangway for a repo.
 argument-hint: "[port, or anything to know about the app]"
 ---
 
@@ -19,7 +19,7 @@ How it works, so you can explain it: the workflow builds the repository's `Docke
 - `git rev-parse --show-toplevel`, then work from that root.
 - `gh repo view --json nameWithOwner,defaultBranchRef,isPrivate`. If this is not a GitHub repository, or `gh` is not signed in, say so and stop: the workflow only runs on GitHub.
 - `git status --short`. The user's uncommitted changes are theirs: never commit, stash or discard them. Add only the files you write.
-- If `.github/workflows/gangway-preview.yml` already exists, the repo may already be set up. Continue: the project tool finds the existing project, and you replace the file with the version it returns.
+- If `.github/workflows/gangway-preview.yml` already exists, the repo may already be set up. Continue: the `connect_project` tool finds the existing project, and you replace the file with the version it returns.
 
 ## 2. Make sure there is one image to build
 
@@ -40,7 +40,7 @@ The workflow builds the `Dockerfile` at the repository root and runs one contain
 
 ## 3. Connect the repository
 
-Call the gangway MCP `project` tool with `repository` (`owner/name` from step 1) and `port`.
+Call the gangway MCP `connect_project` tool with `repository` (`owner/name` from step 1) and `port`.
 
 - It finds or creates the gangway project and answers with the workflow file after `--- .github/workflows/gangway-preview.yml`. Write that text **verbatim** to the path; don't edit or reformat it.
 - **"refused: … lacks the repos.manage permission":** the connection lacks the `projects` scope. Tell the user to run `/mcp`, re-authenticate gangway, and tick "projects" on the consent page, then call the tool again. If they are not allowed that scope, a gangway admin must connect the repository in the UI (Repositories).
@@ -50,20 +50,20 @@ Call the gangway MCP `project` tool with `repository` (`owner/name` from step 1)
 
 ## 3b. Runtime secrets, if the app needs them
 
-Secrets every PR preview needs go on the project; gangway adds them when a PR deploys. Use the `secrets` tool:
+Secrets every PR preview needs go on the project; gangway adds them when a PR deploys. Use the `set_secrets` tool (`secrets` with the same target lists the names already set):
 
-- From the user's `.env` (never read it yourself): `secrets` with `target: {project: "<slug>"}` and `upload: "new"`, run the `curl … --data-binary @.env` line it prints, then `secrets` with the same target and `upload: "<id>"`. Only names come back.
-- Values the user typed to you: `secrets` with `target: {project: "<slug>"}` and `set`.
+- From the user's `.env` (never read it yourself): `set_secrets` with `target: {project: "<slug>"}` and `upload: "new"`, run the `curl … --data-binary @.env` line it prints, then `set_secrets` with the same target and `upload: "<id>"`. Only names come back.
+- Values the user typed to you: `set_secrets` with `target: {project: "<slug>"}` and `set`.
 - One PR's own value (e.g. a feature flag): `target: {preview: "<slug>-pr-<n>"}`; it is kept across that PR's pushes.
 - "may not set secrets on project": the connection's secrets scope is limited to its own previews. Ask the user to reconnect (`/mcp`) and allow this repository, or to add them on the project's Secrets page in gangway.
 
 ## 3c. The user's own domain, if they ask for one
 
-Previews are named `<slug>-pr-<n>.<the server's domain>`. To put them under the user's domain instead, use the `domains` tool with `target: {project: "<slug>"}`:
+Previews are named `<slug>-pr-<n>.<the server's domain>`. To put them under the user's domain instead, use the `set_domains` tool with `target: {project: "<slug>"}` (`domains` with the same target lists what is set and changes nothing):
 
 - `claim: "*.previews.example.com"` names every PR preview under it. `claim: "www.example.com"` is one hostname for the project's production preview (`production: "<preview>"`).
 - The answer lists two DNS records the user must add at their DNS provider: the `_acme-challenge` CNAME proves they own it, the other sends traffic here. Nothing moves the domain's DNS elsewhere.
-- Once added, `domains` with `check: true` shows it active; then `use: "previews.example.com"` so new PR previews are named under it. Existing previews move on their next push.
+- Once added, `set_domains` with `check: true` shows it active; then `use: "previews.example.com"` so new PR previews are named under it. Existing previews move on their next push.
 - "lacks the repos.domains permission": the connection lacks the `projects` scope; ask the user to reconnect (`/mcp`).
 
 ## 4. Open the pull request
@@ -90,7 +90,7 @@ The PR runs its own new workflow: GitHub runs `pull_request` workflows from the 
 - The PR's URL and the preview URL, and whether the preview answered.
 - Merge the PR to turn previews on for every pull request. Leave merging to the user.
 - Forks' pull requests are skipped: GitHub gives their runs no OIDC token.
-- Build-time secrets go in the repository's GitHub secrets (the workflow shows where). Runtime secrets are the project's: the `secrets` tool, or its Secrets page in gangway. Name the ones you set; never their values.
+- Build-time secrets go in the repository's GitHub secrets (the workflow shows where). Runtime secrets are the project's: the `set_secrets` tool, or its Secrets page in gangway. Name the ones you set; never their values.
 - What you did not check, e.g. "the app starts, but has no database in the preview".
 
 ## Branch deploy
@@ -98,15 +98,15 @@ The PR runs its own new workflow: GitHub runs `pull_request` workflows from the 
 Every push to one branch (usually the default branch) deploys as the project's production preview. The first push that serves becomes production, with no expiry. Each later push rebuilds it in place: the URL, volumes and secrets stay, and a version that fails its checks leaves the previous one serving. A project can have PR previews and a branch deploy both.
 
 1. Check the repository as in step 1. No Dockerfile is needed: the workflow sends the branch's files, and gangway builds them as it builds an upload (a `compose.yaml`, a `Dockerfile`, or a runtime it detects). A compose stack with a database on a named volume works, and its data survives pushes.
-2. Call the `project` tool with `repository` and `branch` (e.g. `"main"`). It answers with the workflow after `--- .github/workflows/gangway-deploy.yml`. Write it **verbatim** to that path.
+2. Call the `connect_project` tool with `repository` and `branch` (e.g. `"main"`). It answers with the workflow after `--- .github/workflows/gangway-deploy.yml`. Write it **verbatim** to that path.
    - **"needs repos.domains":** choosing the branch hands production to its pushes. The connection lacks the `projects` scope (ask the user to reconnect with `/mcp`), or the user's role lacks the permission; a gangway admin sets the Deploy branch on the project's settings page.
 3. Secrets: as in step 3b, with `target: {project: "<slug>"}`.
 4. The address is the project's slug under the server's domain, with no random suffix. To name it otherwise, the user sets **Deploy address** on the project's settings page: a bare label, or a full hostname, which is claimed as a custom domain (step 3c lists the DNS records). Changing it renames the live deploy in place.
 5. The push that adds the file to the branch is the first deploy. If the branch is protected, commit on a new branch and open a pull request into it, as in step 4, and tell the user the first deploy runs when it is merged. Otherwise ask the user before you push to their branch.
 6. `gh run watch` on the `gangway deploy` run. It prints gangway's answer: `state` and `url`. Open the URL with `curl -sI`.
    - **502:** the build or its checks failed; the previous version keeps serving. Use MCP `logs` with the preview name and `source: "runtime"`, or the run's output.
-   - **409:** the project's production preview was chosen by hand, or belongs to another branch. The user clears it in gangway, then the next push takes over. A 409 that says "no deploy branch" means the branch was cleared: call the `project` tool with `branch` again. One that says "is disabled" means the user must enable the project in gangway; nothing needs clearing.
+   - **409:** the project's production preview was chosen by hand, or belongs to another branch. The user clears it in gangway, then the next push takes over. A 409 that says "no deploy branch" means the branch was cleared: call the `connect_project` tool with `branch` again. One that says "is disabled" means the user must enable the project in gangway; nothing needs clearing.
    - **403:** the run is not a push to the deploy branch of this repository. Check the branch in the workflow matches the project's.
-   - **401:** gangway does not know the repository: no project is connected to it. Connect it with the `project` tool, then push again.
+   - **401:** gangway does not know the repository: no project is connected to it. Connect it with the `connect_project` tool, then push again.
    - **422 about an image:** a branch deploy sends files, never an image. Use the file the tool gave you.
 7. Hand over: the URL, the branch that deploys, and that each push rebuilds in place.

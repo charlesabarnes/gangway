@@ -9,13 +9,20 @@ import { AppError, unprocessable } from "../errors.ts";
 import { destroy } from "../previews/destroy.ts";
 import { runtimeLogs, type RuntimeLogs } from "../previews/runtime-logs.ts";
 import { DeployTool } from "./deploy-tool.ts";
-import { describePreview, localNote, logTail, refusalDetail } from "./describe.ts";
-import { connectProject } from "./project-tool.ts";
-import { setSecrets } from "./secrets-tool.ts";
-import { DOMAINS_TOOL, manageDomains, type DomainsArgs } from "./domains-tool.ts";
+import { describePreview, localNote, logTail, refusalDetail, shareNote } from "./describe.ts";
+import { connectProject, lookUpProject } from "./project-tool.ts";
+import { listSecretNames, setSecrets } from "./secrets-tool.ts";
+import {
+  DOMAINS_TOOL,
+  listDomains,
+  manageDomains,
+  SET_DOMAINS_TOOL,
+  type DomainsArgs,
+  type SetDomainsArgs,
+} from "./domains-tool.ts";
 import { manageShare, SHARE_TOOL, type ShareArgs } from "./share-tool.ts";
 import { extend, EXTEND_TOOL, type ExtendArgs } from "./extend-tool.ts";
-import { saveTheme } from "./theme-tool.ts";
+import { saveTheme, showTheme } from "./theme-tool.ts";
 import { artifactPrompt, INSTRUCTIONS } from "./guide.ts";
 import { nameOf, resolveFor, visibleTo } from "./resolve.ts";
 import {
@@ -36,15 +43,24 @@ import {
   type LogSource,
 } from "./tool-specs.ts";
 import {
+  CONNECT_PROJECT_TOOL,
   PROJECT_TOOL,
   SECRETS_TOOL,
+  SET_SECRETS_TOOL,
+  SET_THEME_TOOL,
   THEME_TOOL,
   type ProjectArgs,
+  type ProjectLookupArgs,
+  type SecretNamesArgs,
   type SecretsArgs,
   type ThemeArgs,
+  type ThemeLookupArgs,
 } from "./setup-tool-specs.ts";
 import type { CallScope, ToolDeps } from "./tool-deps.ts";
 import { admitWrite } from "../tenancy/limits.ts";
+
+const NO_SHARE_STATE = "\nWhether it is shared publicly is not shown to this credential.";
+const SECRETS_SCOPE = "secrets scope, choosing where it may set them";
 
 const text = (t: string): CallToolResult => ({ content: [{ type: "text", text: t }] });
 const failure = (t: string): CallToolResult => ({
@@ -106,14 +122,26 @@ export class Tools {
     s.registerTool("project", PROJECT_TOOL, (args) =>
       this.#guard("project", () => this.project(scope, args)),
     );
+    s.registerTool("connect_project", CONNECT_PROJECT_TOOL, (args) =>
+      this.#guard("connect_project", () => this.connectProject(scope, args)),
+    );
     s.registerTool("theme", THEME_TOOL, (args) =>
       this.#guard("theme", () => this.theme(scope, args)),
+    );
+    s.registerTool("set_theme", SET_THEME_TOOL, (args) =>
+      this.#guard("set_theme", () => this.setTheme(scope, args)),
     );
     s.registerTool("secrets", SECRETS_TOOL, (args) =>
       this.#guard("secrets", () => this.secrets(scope, args)),
     );
+    s.registerTool("set_secrets", SET_SECRETS_TOOL, (args) =>
+      this.#guard("set_secrets", () => this.setSecrets(scope, args)),
+    );
     s.registerTool("domains", DOMAINS_TOOL, (args) =>
       this.#guard("domains", () => this.domains(scope, args)),
+    );
+    s.registerTool("set_domains", SET_DOMAINS_TOOL, (args) =>
+      this.#guard("set_domains", () => this.setDomains(scope, args)),
     );
     s.registerTool("share", SHARE_TOOL, (args) =>
       this.#guard("share", () => this.share(scope, args)),
@@ -196,13 +224,22 @@ export class Tools {
     return `${guideText(kind)}\n\n## Themes on this server\nName one with theme: <id> in the front matter, or artifact.theme; leave it out for the default.\n${lib.themesText()}\n\n## Templates for a ${kind}\nDeploy one with deploy artifact: {template, title, subtitle, mode, theme, accent, options}, or change these files and deploy them.\n${lib.templatesText(kind)}\n\n## The ${id} template's files\n${example}`;
   }
 
-  project(scope: CallScope, args: ProjectArgs): string {
-    if (!can(scope.actor, "repos.manage")) {
+  #needScope(actor: Actor, scope: string, ...ps: readonly [Permission, ...Permission[]]): void {
+    if (!ps.some((p) => can(actor, p))) {
       throw new MissingPermission(
-        "repos.manage",
-        "reconnect gangway (in Claude Code: /mcp, then re-authenticate) and grant the projects scope",
+        ps[0],
+        `reconnect gangway (in Claude Code: /mcp, then re-authenticate) and grant the ${scope}`,
       );
     }
+  }
+
+  project(scope: CallScope, args: ProjectLookupArgs): string {
+    this.#needScope(scope.actor, "projects scope", ...TOOL_PERMISSIONS.project);
+    return lookUpProject(this.#d, args);
+  }
+
+  connectProject(scope: CallScope, args: ProjectArgs): string {
+    this.#needScope(scope.actor, "projects scope", ...TOOL_PERMISSIONS.connect_project);
     const known = this.#d.projects?.repo.getByFullName("github", args.repository);
     if (!known || args.branch !== undefined) {
       admitWrite(this.#d.ctx, scope.actor.orgId);
@@ -210,30 +247,35 @@ export class Tools {
     return connectProject(this.#d, scope.actor, args);
   }
 
-  theme(scope: CallScope, args: ThemeArgs): string {
-    if (!can(scope.actor, "artifacts.manage")) {
-      throw new MissingPermission(
-        "artifacts.manage",
-        "reconnect gangway (in Claude Code: /mcp, then re-authenticate) and grant the themes scope",
-      );
-    }
+  theme(scope: CallScope, args: ThemeLookupArgs): string {
+    this.#needScope(scope.actor, "themes scope", ...TOOL_PERMISSIONS.theme);
+    return showTheme(this.#d, args);
+  }
+
+  setTheme(scope: CallScope, args: ThemeArgs): string {
+    this.#needScope(scope.actor, "themes scope", ...TOOL_PERMISSIONS.set_theme);
     this.#admit(scope, args, ["id"]);
     return saveTheme(this.#d, scope.actor, args);
   }
 
-  secrets(scope: CallScope, args: SecretsArgs): string {
-    if (!can(scope.actor, "previews.secrets") && !can(scope.actor, "repos.secrets")) {
-      throw new MissingPermission(
-        "previews.secrets",
-        "reconnect gangway (in Claude Code: /mcp, then re-authenticate) and grant the secrets scope, choosing where it may set them",
-      );
-    }
+  secrets(scope: CallScope, args: SecretNamesArgs): string {
+    this.#needScope(scope.actor, SECRETS_SCOPE, ...TOOL_PERMISSIONS.secrets);
+    return listSecretNames(this.#d, scope.actor, args);
+  }
+
+  setSecrets(scope: CallScope, args: SecretsArgs): string {
+    this.#needScope(scope.actor, SECRETS_SCOPE, ...TOOL_PERMISSIONS.set_secrets);
     this.#admit(scope, args, ["target", "unset"]);
     return setSecrets(this.#d, scope.actor, args);
   }
 
-  domains(scope: CallScope, args: DomainsArgs): Promise<string> {
+  domains(scope: CallScope, args: DomainsArgs): string {
     need(scope.actor, ...TOOL_PERMISSIONS.domains);
+    return listDomains(this.#d, scope.actor, args);
+  }
+
+  setDomains(scope: CallScope, args: SetDomainsArgs): Promise<string> {
+    need(scope.actor, ...TOOL_PERMISSIONS.set_domains);
     this.#admit(scope, args, ["target", "remove"]);
     return manageDomains(this.#d, scope.actor, args);
   }
@@ -254,7 +296,8 @@ export class Tools {
     if (ref !== undefined) {
       const p = resolveFor(ctx, scope.actor, ref);
       const keep = p.ttlExpiresAt ? "\nThe extend tool keeps it longer if the user asks." : "";
-      return describePreview(ctx, p) + localNote(ctx, p) + keep;
+      const shared = can(scope.actor, "previews.share") ? shareNote(ctx, p) : NO_SHARE_STATE;
+      return describePreview(ctx, p) + localNote(ctx, p) + shared + keep;
     }
     const visible = visibleTo(ctx, scope.actor);
     const all = ctx.previews.list({}).filter((p) => p.state !== "destroyed" && visible(p));

@@ -20,6 +20,24 @@ const ENVELOPE = {
   "io.modelcontextprotocol/clientCapabilities": {},
 };
 
+// Every tool is classified here by hand: a new tool fails the walk below until it is added.
+const READ_TOOLS = ["catalog", "domains", "logs", "project", "secrets", "status", "theme"];
+const WRITE_TOOLS = [
+  "connect_project",
+  "deploy",
+  "destroy",
+  "extend",
+  "set_domains",
+  "set_secrets",
+  "set_theme",
+  "share",
+];
+
+type Listed = {
+  name: string;
+  title?: string;
+  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
+};
 type Message = { id?: number; result?: any; error?: any; method?: string };
 
 function surface() {
@@ -117,7 +135,7 @@ describe("the mcp surface", () => {
     expect((await s.call({ path: "/v1/previews", method: "GET" })).status).toBe(404);
   });
 
-  test("2026-07-28: tools/list names the eleven tools; tools/call deploys and answers", async () => {
+  test("2026-07-28: tools/list names the fifteen tools; tools/call deploys and answers", async () => {
     const s = surface();
     const list = await s.messages(await s.modern(1, "tools/list"));
     expect(
@@ -125,19 +143,7 @@ describe("the mcp surface", () => {
         .at(-1)!
         .result.tools.map((t: { name: string }) => t.name)
         .sort(),
-    ).toEqual([
-      "catalog",
-      "deploy",
-      "destroy",
-      "domains",
-      "extend",
-      "logs",
-      "project",
-      "secrets",
-      "share",
-      "status",
-      "theme",
-    ]);
+    ).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort());
 
     const res = await s.modern(2, "tools/call", {
       name: "deploy",
@@ -171,6 +177,52 @@ describe("the mcp surface", () => {
     expect(result.error ?? result.result.isError).toBeTruthy();
   });
 
+  test("every tool has a title and a short name, and is read-only or destructive", async () => {
+    const s = surface();
+    const tools: Listed[] = (await s.messages(await s.modern(1, "tools/list"))).at(-1)!.result
+      .tools;
+    expect(tools.map((t) => t.name).sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort());
+    for (const t of tools) {
+      const reads = t.annotations?.readOnlyHint === true;
+      const destroys = t.annotations?.destructiveHint === true;
+      expect([t.name, t.title]).toEqual([t.name, expect.stringMatching(/\S/)]);
+      expect(t.name).toMatch(/^[a-z][a-z_]{0,63}$/);
+      expect([t.name, reads]).toEqual([t.name, READ_TOOLS.includes(t.name)]);
+      expect([t.name, destroys]).toEqual([t.name, WRITE_TOOLS.includes(t.name)]);
+      expect([t.name, reads !== destroys]).toEqual([t.name, true]);
+      if (destroys) {
+        expect([t.name, t.annotations?.readOnlyHint]).toEqual([t.name, false]);
+      }
+    }
+  });
+
+  test.each([
+    ["domains", { target: { org: true }, claim: "*.new.example" }],
+    ["domains", { target: { org: true }, check: true }],
+    ["secrets", { target: { org: true }, set: { A: "1" } }],
+    ["secrets", { target: { org: true }, upload: "new" }],
+    ["project", { repository: "acme/shop", branch: "main" }],
+    ["project", { repository: "acme/shop", name: "Shop" }],
+    ["theme", { id: "acme", name: "Acme" }],
+    ["theme", { id: "chart", makeDefault: true }],
+  ])("the read tool %s refuses a write argument: %j", async (name, args) => {
+    const s = surface();
+    const res = await s.modern(2, "tools/call", { name, arguments: args });
+    const answer = (await s.messages(res)).find((m) => m.id === 2)!;
+    expect(answer.error ?? answer.result.isError).toBeTruthy();
+    expect(JSON.stringify(answer)).toMatch(/[Uu]nrecognized key/);
+    expect(s.projects.list()).toHaveLength(0);
+    expect(s.audit.page({ limit: 10 }).entries).toHaveLength(0);
+  });
+
+  test("share has no read mode: it needs an action, and status carries the link", async () => {
+    const s = surface();
+    const res = await s.modern(2, "tools/call", { name: "share", arguments: { preview: "x" } });
+    const answer = (await s.messages(res)).find((m) => m.id === 2)!;
+    expect(answer.error ?? answer.result.isError).toBeTruthy();
+    expect(JSON.stringify(answer)).toContain("action");
+  });
+
   test("any client gets the instructions on connect and a generate-artifact prompt", async () => {
     const s = surface();
     const init = await s.messages(await s.initialize("codex"));
@@ -191,7 +243,7 @@ describe("the mcp surface", () => {
     expect(text).toContain('upload: "new"');
     // A prompt is not a tool.
     expect((await s.messages(await s.modern(4, "tools/list"))).at(-1)!.result.tools).toHaveLength(
-      11,
+      15,
     );
   });
 
@@ -228,7 +280,7 @@ describe("the mcp surface", () => {
       join(import.meta.dir, "../../../plugin/gangway/skills/setup-pr-previews/SKILL.md"),
       "utf8",
     );
-    expect(skill).toContain("MCP `project` tool");
+    expect(skill).toContain("MCP `connect_project` tool");
     expect(skill).toContain(WORKFLOW_PATH_IN_REPO);
     expect(skill).toContain(PUSH_WORKFLOW_PATH_IN_REPO);
     expect(skill).toContain("<!-- gangway-preview -->");

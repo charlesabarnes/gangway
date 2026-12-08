@@ -18,7 +18,7 @@ export type ToolDeps = {
   uploads?: Uploads | undefined;
   secretUploads?: SecretUploads | undefined;
   findProject?: ((ref: string) => Project | undefined) | undefined;
-  /** For the project tool; without it the tool answers that projects are not available. */
+  /** For the project tools; without it they answer that projects are not available. */
   projects?:
     | {
         repo: ProjectsRepo;
@@ -27,7 +27,7 @@ export type ToolDeps = {
       }
     | undefined;
   domains?: ClaimDeps | undefined;
-  /** For the theme tool, with ctx.artifacts. */
+  /** For the theme tools, with ctx.artifacts. */
   themes?: { themes: ArtifactThemesRepo; settings: Settings } | undefined;
 };
 

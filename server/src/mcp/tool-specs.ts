@@ -144,7 +144,7 @@ export const DeployArgs = z.object({
     .max(16)
     .optional()
     .describe(
-      "New deploys only: how long it lives, e.g. 2h or 7d. Defaults to the server's. To keep an existing preview longer, use the extend tool.",
+      "New deploys only: how long it lives, e.g. 2h or 7d. Defaults to the server's. The extend tool keeps an existing preview longer.",
     ),
   template: z
     .string()
@@ -164,7 +164,7 @@ export const DeployArgs = z.object({
     .max(64)
     .optional()
     .describe(
-      'The id of a secret upload (the secrets tool with upload: "new"): its values become this preview\'s secrets, without passing through you.',
+      'The id of a secret upload (the set_secrets tool with upload: "new"): its values become this preview\'s secrets, without passing through you.',
     ),
   unsetSecrets: z
     .array(SecretName)
@@ -245,9 +245,14 @@ export const GENERATE_ARTIFACT_PROMPT = {
 export const DEPLOY_TOOL = {
   title: "Deploy a preview",
   description:
-    "Put an artifact or an app on a real HTTPS URL on the user's gangway server, in about 10 seconds: an artifact from a template (artifact: {template, …}; call catalog first), text files, an upload, a container image, or a git repository. Use it for anything you would make as an artifact, and for a new app or a one-off once it runs (offer the URL first unless the user asked to put it up); leave a repo's own deploy setup alone. Waits until the URL answers and returns it. Also rebuilds an existing preview in place (preview + files). Give every preview a title and an icon: they are how the user finds it.",
+    "Put an artifact or an app on an HTTPS URL on the user's gangway server: an artifact from a template (artifact: {template, …}; call catalog first), text files, an upload, a container image, or a git repository. Waits until the URL answers and returns it. Also rebuilds an existing preview in place (preview + files), replacing what it served. A title and an icon are how the user finds it in gangway's list.",
   inputSchema: plain(DeployArgs),
-  annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
 };
 
 export const STATUS_TOOL = {
@@ -259,7 +264,7 @@ export const STATUS_TOOL = {
       preview: PreviewRef.optional().describe("A name, URL or id. Omit to list them all."),
     }),
   ),
-  annotations: { readOnlyHint: true },
+  annotations: { readOnlyHint: true, openWorldHint: false },
 };
 
 export const LOGS_TOOL = {
@@ -284,7 +289,7 @@ export const LOGS_TOOL = {
         .describe("Runtime lines of one service only, e.g. web or postgres."),
     }),
   ),
-  annotations: { readOnlyHint: true },
+  annotations: { readOnlyHint: true, openWorldHint: false },
 };
 
 export const DESTROY_TOOL = {
@@ -292,13 +297,18 @@ export const DESTROY_TOOL = {
   description:
     "Tear a preview down: its URL stops answering and its containers and data are removed.",
   inputSchema: plain(z.object({ preview: PreviewRef })),
-  annotations: { destructiveHint: true, idempotentHint: true },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
 };
 
 export const CATALOG_TOOL = {
   title: "Artifact templates and components",
   description:
-    "Call this first whenever you would draw a chart or a diagram, or make an artifact: a report, a memo, release notes, a process, a slide deck, a flow of screens, a board or a system map. gangway builds it at a real URL in place of the host's own artifacts or a local HTML file. Returns the artifact.md guide (markdown plus blocks, charts, flowcharts and slides), that kind's templates with their options, and a complete example. Read it before writing artifact.md or deploying an artifact.",
+    "The guide to gangway's artifacts: a document (a report, a memo, release notes, a process), a slide deck or a canvas (a flow of screens, a board, a system map), with charts and diagrams. Returns the artifact.md guide (markdown plus blocks, charts, flowcharts and slides), that kind's templates with their options, and a complete example. Read it before writing artifact.md or deploying an artifact.",
   inputSchema: plain(
     z.object({
       kind: z
@@ -313,5 +323,5 @@ export const CATALOG_TOOL = {
         .describe("A template id from the list, e.g. deck/status: returns its files to adapt."),
     }),
   ),
-  annotations: { readOnlyHint: true },
+  annotations: { readOnlyHint: true, openWorldHint: false },
 };

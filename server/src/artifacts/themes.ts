@@ -1,4 +1,4 @@
-// Making and changing themes, shared by /v1/artifact-themes and the MCP theme tool.
+// Making and changing themes, shared by /v1/artifact-themes and the MCP set_theme tool.
 import {
   cleanSvg,
   type Theme,

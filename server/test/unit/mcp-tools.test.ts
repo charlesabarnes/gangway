@@ -15,7 +15,7 @@ import { HOME_ORG_ID } from "../../src/db/repos/orgs.ts";
 const sha12 = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 12);
 
 describe("the tools", () => {
-  test("each of the eleven tools names its permissions", () => {
+  test("each of the fifteen tools names its permissions", () => {
     expect(TOOL_PERMISSIONS).toEqual({
       deploy: ["previews.deploy", "previews.deploy_static"],
       status: ["previews.read", "previews.read_own"],
@@ -23,9 +23,13 @@ describe("the tools", () => {
       destroy: ["previews.destroy", "previews.destroy_own"],
       catalog: ["previews.read", "previews.read_own"],
       project: ["repos.manage"],
+      connect_project: ["repos.manage"],
       theme: ["artifacts.manage"],
+      set_theme: ["artifacts.manage"],
       secrets: ["previews.secrets", "repos.secrets"],
+      set_secrets: ["previews.secrets", "repos.secrets"],
       domains: ["previews.domain", "repos.domains", "domains.manage"],
+      set_domains: ["previews.domain", "repos.domains", "domains.manage"],
       share: ["previews.share"],
       extend: ["previews.extend", "previews.update", "previews.update_own"],
     });

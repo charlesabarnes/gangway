@@ -1,4 +1,4 @@
-// Listing and changing secrets at one target, shared by the REST routes and the MCP secrets tool.
+// Listing and changing secrets at one target, shared by the REST routes and the MCP secrets tools.
 import { pullRequestOf, type Preview } from "@gangway/shared/domain";
 import type { Actor } from "../auth/actor.ts";
 import { secretRefusal, type SecretTarget } from "../auth/secret-access.ts";

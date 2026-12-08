@@ -1,4 +1,4 @@
-// Making a project, shared by POST /v1/projects and the MCP project tool so the two cannot drift.
+// Making a project, shared by POST /v1/projects and the MCP connect_project tool so the two cannot drift.
 import type { ProjectCreateRequest } from "@gangway/shared/api";
 import type { Project } from "@gangway/shared/domain";
 import { slugify } from "@gangway/shared/hostname";

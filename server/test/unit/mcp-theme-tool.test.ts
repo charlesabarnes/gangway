@@ -41,7 +41,7 @@ describe("the theme tool", () => {
 
   test("creates a theme and says how to use it, with gangway's values for the rest", () => {
     const s = setup();
-    const out = s.tools.theme(s.scope(DESIGNER), {
+    const out = s.tools.setTheme(s.scope(DESIGNER), {
       id: "acme",
       name: "Acme",
       tokens: TOKENS,
@@ -55,20 +55,34 @@ describe("the theme tool", () => {
     expect(s.audit.page({ limit: 5, action: "artifact_theme.created" }).entries).toHaveLength(1);
   });
 
-  test("an existing id is changed, only in what was sent; just an id reads it", () => {
+  test("an existing id is changed, only in what was sent; the read tool shows it", () => {
     const s = setup();
-    s.tools.theme(s.scope(DESIGNER), { id: "acme", name: "Acme", tokens: TOKENS });
-    const out = s.tools.theme(s.scope(DESIGNER), { id: "acme", description: "From acme.com" });
+    s.tools.setTheme(s.scope(DESIGNER), { id: "acme", name: "Acme", tokens: TOKENS });
+    const out = s.tools.setTheme(s.scope(DESIGNER), { id: "acme", description: "From acme.com" });
     expect(out).toStartWith('theme acme ("Acme") updated.');
     expect(s.themes.get("acme")!.tokens).toEqual(TOKENS);
-    expect(s.tools.theme(s.scope(DESIGNER), { id: "acme" })).toStartWith(
-      'theme acme ("Acme") unchanged.',
-    );
+    const shown = s.tools.theme(s.scope(DESIGNER), { id: "acme" });
+    expect(shown).toStartWith('theme acme ("Acme").');
+    expect(shown).toContain('"description": "From acme.com"');
+    expect(() => s.tools.setTheme(s.scope(DESIGNER), { id: "acme" })).toThrow("nothing to change");
+    expect(s.audit.page({ limit: 5, action: "artifact_theme.updated" }).entries).toHaveLength(1);
+  });
+
+  test("the read tool lists the themes and the choices, and refuses an unknown id", () => {
+    const s = setup();
+    s.tools.setTheme(s.scope(DESIGNER), { id: "acme", name: "Acme", tokens: TOKENS });
+    const out = s.tools.theme(s.scope(DESIGNER), {});
+    expect(out).toContain("- chart (the default): Chart");
+    expect(out).toContain("- acme: Acme");
+    expect(out).toContain("gangway's own values");
+    expect(out).toContain("grid: lines, dots, none");
+    expect(s.tools.theme(s.scope(DESIGNER), { id: "chart" })).toContain("gangway's own values");
+    expect(() => s.tools.theme(s.scope(DESIGNER), { id: "ghost" })).toThrow('no theme "ghost"');
   });
 
   test("keeps a style and lists the choices; an unknown choice is refused", () => {
     const s = setup();
-    const out = s.tools.theme(s.scope(DESIGNER), {
+    const out = s.tools.setTheme(s.scope(DESIGNER), {
       id: "acme",
       name: "Acme",
       tokens: TOKENS,
@@ -88,7 +102,7 @@ describe("the theme tool", () => {
       edges: "shadow",
       grid: "none",
     });
-    s.tools.theme(s.scope(DESIGNER), { id: "acme", style: { density: "airy" } });
+    s.tools.setTheme(s.scope(DESIGNER), { id: "acme", style: { density: "airy" } });
     expect(s.themes.get("acme")!.style).toEqual({ density: "airy" });
     expect(s.themes.get("acme")!.fonts.sans).toBe("manrope");
     expect(ThemeArgs.safeParse({ id: "acme", style: { corners: "blobby" } }).success).toBe(false);
@@ -97,7 +111,7 @@ describe("the theme tool", () => {
 
   test("makeDefault makes it the server's default", () => {
     const s = setup();
-    const out = s.tools.theme(s.scope(DESIGNER), {
+    const out = s.tools.setTheme(s.scope(DESIGNER), {
       id: "acme",
       name: "Acme",
       tokens: TOKENS,
@@ -109,9 +123,9 @@ describe("the theme tool", () => {
 
   test("refuses a new theme with no name, and changing gangway's own", () => {
     const s = setup();
-    expect(() => s.tools.theme(s.scope(DESIGNER), { id: "acme" })).toThrow("needs a name");
+    expect(() => s.tools.setTheme(s.scope(DESIGNER), { id: "acme" })).toThrow("needs a name");
     expect(() =>
-      s.tools.theme(s.scope(DESIGNER), { id: "chart", description: "mine now" }),
+      s.tools.setTheme(s.scope(DESIGNER), { id: "chart", description: "mine now" }),
     ).toThrow("cannot be changed");
   });
 
@@ -119,12 +133,14 @@ describe("the theme tool", () => {
     const s = setup();
     const deployOnly = tokenActor("t-deploy", ["read", "deploy"], HOME_ORG_ID);
     expect(() =>
-      s.tools.theme(s.scope(deployOnly), { id: "acme", name: "Acme", tokens: TOKENS }),
+      s.tools.setTheme(s.scope(deployOnly), { id: "acme", name: "Acme", tokens: TOKENS }),
     ).toThrow(MissingPermission);
-    expect(() => s.tools.theme(s.scope(deployOnly), { id: "acme", name: "Acme" })).toThrow(
+    expect(() => s.tools.setTheme(s.scope(deployOnly), { id: "acme", name: "Acme" })).toThrow(
       "grant the themes scope",
     );
     expect(s.themes.get("acme")).toBeUndefined();
+    expect(() => s.tools.theme(s.scope(deployOnly), {})).toThrow("grant the themes scope");
     expect(s.tools.missingFor(deployOnly, "theme", { id: "acme" })).toBe("artifacts.manage");
+    expect(s.tools.missingFor(deployOnly, "set_theme", { id: "acme" })).toBe("artifacts.manage");
   });
 });

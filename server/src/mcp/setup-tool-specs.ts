@@ -43,12 +43,31 @@ export const ProjectArgs = z.object({
 });
 export type ProjectArgs = z.infer<typeof ProjectArgs>;
 
+export const ProjectLookupArgs = z.strictObject({
+  repository: ProjectArgs.shape.repository,
+  port: ProjectArgs.shape.port,
+});
+export type ProjectLookupArgs = z.infer<typeof ProjectLookupArgs>;
+
 export const PROJECT_TOOL = {
+  title: "Look up a repository's project",
+  description:
+    "Whether a GitHub repository is connected to gangway and, when it is, its project, the branch it deploys and the GitHub Actions workflow files gangway would generate for it. It reads gangway's record only, not the repository. Changes nothing. Needs the projects scope.",
+  inputSchema: plain(ProjectLookupArgs),
+  annotations: { readOnlyHint: true, openWorldHint: false },
+};
+
+export const CONNECT_PROJECT_TOOL = {
   title: "Connect a repository for PR previews",
   description:
-    "Set up pull-request previews for a GitHub repository: finds or creates its gangway project and returns the GitHub Actions workflow to commit at .github/workflows/gangway-preview.yml. Every pull request then builds the repository's Dockerfile on GitHub's runners and gets a preview URL in a comment. With branch, it instead returns .github/workflows/gangway-deploy.yml, which deploys that branch on every push as the project's production. Call it only when the user asks for gangway PR previews or branch deploys on a repository. Needs the projects scope.",
+    "Set up pull-request previews for a GitHub repository: finds or creates its gangway project and returns the GitHub Actions workflow to commit at .github/workflows/gangway-preview.yml. Every pull request then builds the repository's Dockerfile on GitHub's runners and gets a preview URL in a comment. With branch, it instead sets the branch the project deploys and returns .github/workflows/gangway-deploy.yml, which deploys that branch on every push as the project's production. For when the user asks for gangway PR previews or branch deploys on a repository. Needs the projects scope.",
   inputSchema: plain(ProjectArgs),
-  annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
 };
 
 export const ThemeArgs = z.object({
@@ -105,24 +124,43 @@ export const ThemeArgs = z.object({
 });
 export type ThemeArgs = z.infer<typeof ThemeArgs>;
 
+export const ThemeLookupArgs = z.strictObject({
+  id: ThemeArgs.shape.id
+    .optional()
+    .describe("A theme's id, e.g. acme or chart (gangway's own). Omit to list the themes."),
+});
+export type ThemeLookupArgs = z.infer<typeof ThemeLookupArgs>;
+
 export const THEME_TOOL = {
+  title: "Show artifact themes",
+  description:
+    "The server's artifact themes. With no id: each theme's id and name, and the tokens, fonts and style choices a theme may set. With an id: that theme as stored (tokens, fonts, style, whether it has a logo). Changes nothing. Needs the themes scope.",
+  inputSchema: plain(ThemeLookupArgs),
+  annotations: { readOnlyHint: true, openWorldHint: false },
+};
+
+export const SET_THEME_TOOL = {
   title: "Create or change an artifact theme",
   description:
-    "Create or change one of the server's artifact themes: the kit's colours for light and dark, fonts from gangway's list, a title style, a shape and layout style (corners, edges, line weight, flowchart nodes, canvas grid, density, text size) and a logo. Use it when the user asks for a theme of their own, e.g. from a brand, a website, a stylesheet or a design file. Artifacts pick it with artifact.theme or theme: <id> in artifact.md, and restyle on their next load when it changes. Call with just id to read a theme. Needs the themes scope.",
+    "Create or change one of the server's artifact themes: the kit's colours for light and dark, fonts from gangway's list, a title style, a shape and layout style (corners, edges, line weight, flowchart nodes, canvas grid, density, text size) and a logo. For when the user asks for a theme of their own, e.g. from a brand, a website, a stylesheet or a design file. Artifacts pick it with artifact.theme or theme: <id> in artifact.md, and restyle on their next load when it changes. Needs the themes scope.",
   inputSchema: plain(ThemeArgs),
-  annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
 };
+
+const SecretTargetSchema = z.union([
+  z.strictObject({ org: z.literal(true) }),
+  z.strictObject({ project: z.string().min(1).max(64) }),
+  z.strictObject({ preview: z.string().min(1).max(2048) }),
+]);
 
 export const SecretsArgs = z.object({
   target: z
-    .preprocess(
-      jsonObject,
-      z.union([
-        z.strictObject({ org: z.literal(true) }),
-        z.strictObject({ project: z.string().min(1).max(64) }),
-        z.strictObject({ preview: z.string().min(1).max(2048) }),
-      ]),
-    )
+    .preprocess(jsonObject, SecretTargetSchema)
     .optional()
     .describe(
       'Where (needed except with upload: "new"): {preview: "<name>"} for one preview (a PR\'s preview keeps them across pushes), {project: "<slug>"} for every preview of a repository, or {org: true} for every preview on the server.',
@@ -159,10 +197,32 @@ export const SecretsArgs = z.object({
 });
 export type SecretsArgs = z.infer<typeof SecretsArgs>;
 
+export const SecretNamesArgs = z.strictObject({
+  target: z
+    .preprocess(jsonObject, SecretTargetSchema)
+    .describe(
+      '{preview: "<name>"} for one preview, {project: "<slug>"} for a repository, or {org: true} for the whole server.',
+    ),
+});
+export type SecretNamesArgs = z.infer<typeof SecretNamesArgs>;
+
 export const SECRETS_TOOL = {
-  title: "Set secrets (write-only)",
+  title: "List secret names",
   description:
-    "Set or remove secrets -- API keys, database URLs, tokens -- for one preview, a project (every preview of a repository) or the whole server. Write-only: it lists names and levels, never values. With no changes it lists the names at the target. Running containers keep the values they started with; the answer says when a change takes effect. For a .env file use upload so the values never pass through you. Needs the secrets scope, narrowed to the previews, projects or org the user chose.",
+    "The names and levels of the secrets set on one preview, a project or the whole server. Values are never shown. Changes nothing. Needs the secrets scope, narrowed to the previews, projects or org the user chose.",
+  inputSchema: plain(SecretNamesArgs),
+  annotations: { readOnlyHint: true, openWorldHint: false },
+};
+
+export const SET_SECRETS_TOOL = {
+  title: "Set or remove secrets",
+  description:
+    "Set or remove secrets -- API keys, database URLs, tokens -- for one preview, a project (every preview of a repository) or the whole server. It answers with names and levels, never values. Running containers keep the values they started with; the answer says when a change takes effect. For a .env file use upload so the values never pass through you. Needs the secrets scope, narrowed to the previews, projects or org the user chose.",
   inputSchema: plain(SecretsArgs),
-  annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
 };

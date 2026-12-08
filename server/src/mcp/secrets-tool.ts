@@ -6,7 +6,7 @@ import type { SecretChange, SecretEntry } from "../secrets/secrets.ts";
 import { nameOf, resolveFor } from "./resolve.ts";
 import type { SecretUploads } from "./secret-uploads.ts";
 import type { ToolDeps } from "./tool-deps.ts";
-import type { SecretsArgs } from "./setup-tool-specs.ts";
+import type { SecretNamesArgs, SecretsArgs } from "./setup-tool-specs.ts";
 
 function changeDeps(d: ToolDeps): SecretChangeDeps {
   if (!d.ctx.secrets) {
@@ -68,8 +68,15 @@ export function uploadCommand(d: ToolDeps, actor: Actor): string {
     "",
     `  curl -sS --fail-with-body -X PUT --data-binary @.env '${u.url}'`,
     "",
-    `It answers with the names it read, never the values. Then call secrets with upload: "${u.id}" and the target, or deploy with secretsUpload: "${u.id}".`,
+    `It answers with the names it read, never the values. Then call set_secrets with upload: "${u.id}" and the target, or deploy with secretsUpload: "${u.id}".`,
   ].join("\n");
+}
+
+export function listSecretNames(d: ToolDeps, actor: Actor, args: SecretNamesArgs): string {
+  const target = secretTarget(d, actor, args.target);
+  const names = listSecrets(changeDeps(d), actor, target);
+  const listed = names.map((s) => `\n  ${s.name} (${s.level})`).join("");
+  return `${names.length} secret${names.length === 1 ? "" : "s"} at ${where(target)}${names.length ? ":" : "."}${listed}\nValues are never shown.`;
 }
 
 export function setSecrets(d: ToolDeps, actor: Actor, args: SecretsArgs): string {
@@ -93,13 +100,10 @@ export function setSecrets(d: ToolDeps, actor: Actor, args: SecretsArgs): string
     ...(args.unset?.length ? { unset: args.unset } : {}),
     ...(args.levels && Object.keys(args.levels).length > 0 ? { levels: args.levels } : {}),
   };
-  const deps = changeDeps(d);
   if (Object.keys(change).length === 0) {
-    const names = listSecrets(deps, actor, target);
-    const listed = names.map((s) => `\n  ${s.name} (${s.level})`).join("");
-    return `${names.length} secret${names.length === 1 ? "" : "s"} at ${where(target)}${names.length ? ":" : "."}${listed}\nValues are never shown.`;
+    throw unprocessable("nothing to change: give set, unset, levels or upload");
   }
-  const out = changeSecrets(deps, actor, target, change);
+  const out = changeSecrets(changeDeps(d), actor, target, change);
   const rebuild =
     target.kind === "preview" &&
     target.preview.source.kind === "tarball" &&
