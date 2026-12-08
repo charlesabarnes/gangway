@@ -80,6 +80,9 @@ function judge(rule: Rule, { attacker, victim }: Pair, status: number, text: str
       if (!attacker.home) {
         return status === 403 ? null : `answered ${status} to another org, not 403`;
       }
+      if (rule.kind === "operator" && rule.acrossOrgs) {
+        return null;
+      }
       return found.length ? `carried ${found.join(", ")}` : null;
     case "own":
       if (rule.refused && ok2xx) {

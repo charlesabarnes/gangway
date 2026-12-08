@@ -5,6 +5,7 @@ import {
   SuspendSchema,
   TakedownSchema,
   type OperatorMember,
+  type OperatorPreview,
   type OrgUsage,
 } from "@gangway/shared/orgs-api";
 import { actorId } from "../../auth/actor.ts";
@@ -12,6 +13,7 @@ import type { UserIdentitiesRepo } from "../../db/repos/user-identities.ts";
 import type { UsersRepo } from "../../db/repos/users.ts";
 import { badRequest, notFound } from "../../errors.ts";
 import { holdToLimits } from "../../tenancy/hold.ts";
+import { changedAcrossOrgs } from "../../tenancy/operator-previews.ts";
 import { createOrg, type OrgDeps } from "../../tenancy/orgs.ts";
 import {
   liftTakedown,
@@ -110,8 +112,25 @@ export function operatorRoutes(api: Hono<AppEnv>, d: OperatorDeps): void {
   );
 
   api.post("/operator/previews/:id/takedown", requirePermission("instance.orgs"), async (c) => {
-    const { reason } = TakedownSchema.parse(await readJson(c));
-    return c.json(await takeDown(d, c.get("actor"), c.req.param("id"), reason));
+    const how = TakedownSchema.parse(await readJson(c));
+    return c.json(await takeDown(d, c.get("actor"), c.req.param("id"), how));
+  });
+
+  // Every org's previews changed since a point, for a scan that pages with the last one it read.
+  api.get("/operator/previews", requirePermission("instance.orgs"), (c) => {
+    const limit = Number(c.req.query("limit") ?? 200);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
+      throw badRequest("limit is a whole number from 1 to 500");
+    }
+    const since = sinceOf(c.req.query("changedSince")) ?? 0;
+    const afterId = c.req.query("after") ?? "";
+    const previews: OperatorPreview[] = changedAcrossOrgs(d.db, { since, afterId, limit }).map(
+      (r) => ({
+        ...r,
+        hostnames: d.ctx.table.forPreview(r.id).map((e) => e.hostname),
+      }),
+    );
+    return c.json({ previews });
   });
 
   api.get("/operator/takedowns", requirePermission("instance.orgs"), (c) =>
