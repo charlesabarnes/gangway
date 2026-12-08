@@ -193,6 +193,7 @@ function registerPurges(scheduler: Scheduler, d: JobDeps): void {
     run: () => {
       d.repos.oauthGrants.purge(Date.now() - 7 * 86_400_000);
       d.repos.oauthClients.purgeUnused(Date.now() - 86_400_000);
+      d.repos.orgInvites.purge(Date.now() - 86_400_000);
     },
   });
 }

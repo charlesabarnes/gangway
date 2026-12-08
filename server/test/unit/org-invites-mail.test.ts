@@ -186,3 +186,15 @@ test("an invite works for seven days and no longer", async () => {
   expect(t.s.users.orgsOf(t.user.id)).toContain(t.org.id);
   expect(codeOf(() => t.invites.accept(ada, token))).toBe("not_found");
 });
+
+test("the purge drops invitations that ran out, and keeps the open ones", async () => {
+  const t = await make();
+  const repo = new OrgInvitesRepo(t.s.db, t.s.now);
+  await t.invites.create(t.admin, { email: "old@example.com", roleId: t.role("viewer") });
+  t.s.clock.t += INVITE_TTL_MS + 1;
+  await t.invites.create(t.admin, { email: "new@example.com", roleId: t.role("viewer") });
+
+  expect(repo.purge(t.s.now())).toBe(1);
+  expect(repo.open(t.org.id).map((i) => i.email)).toEqual(["new@example.com"]);
+  expect(repo.purge(t.s.now())).toBe(0);
+});

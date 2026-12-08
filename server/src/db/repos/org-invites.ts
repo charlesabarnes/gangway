@@ -77,6 +77,11 @@ export class OrgInvitesRepo {
     return must(this.byTokenHash(i.tokenHash), "the invite just saved");
   }
 
+  /** Drops invitations that ran out before `before`, accepted or not, in every org. */
+  purge(before: number): number {
+    return this.#db.run("DELETE FROM org_invites WHERE expires_at < $before", { before }).changes;
+  }
+
   open(orgId: string): InviteRecord[] {
     return (
       this.#db.query(`${SELECT} AND i.org_id = $orgId ORDER BY i.created_at, i.id`, {
