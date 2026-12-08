@@ -289,7 +289,7 @@ describe("two orgs and one name", () => {
     prove(s, "shop.client.com", theirs.claimId);
     const after = await checkDomain(s.deps, s.domains.get(theirs.id)!);
     expect(after.status).toBe("pending");
-    expect(after.lastError).toMatch(/client\.com/);
+    expect(after.lastError).toContain("client.com");
   });
 
   test("an org holds only so many claims it has not proven", () => {
