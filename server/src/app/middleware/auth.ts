@@ -2,6 +2,7 @@ import type { Context, MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { can, type Actor, type Permission, type TokenVerifier } from "../../auth/actor.ts";
 import { forbidden, unauthorized } from "../../errors.ts";
+import { SUSPENDED } from "../../tenancy/limits.ts";
 import { beforeOrg, withOrg } from "../../tenancy/scope.ts";
 import type { AppEnv } from "../env.ts";
 import { problemResponse } from "../problem.ts";
@@ -16,7 +17,12 @@ export type AuthDeps = {
   verifyToken: TokenVerifier;
   resolveSession?: ((secret: string) => Actor | null) | undefined;
   originFor?: ((host: string) => string) | undefined;
+  /** A suspended org's members read, destroy and sign out; nothing else. */
+  suspended?: ((orgId: string) => boolean) | undefined;
 };
+
+const SUSPENDED_MAY = (c: Context<AppEnv>) =>
+  SAFE.has(c.req.method) || c.req.method === "DELETE" || c.req.path.startsWith("/v1/auth/");
 
 // A sibling preview is same-site, never same-origin. Bearer requests skip this: a page cannot send Authorization cross-origin without a preflight.
 export function isSameOrigin(
@@ -73,6 +79,9 @@ async function authenticated(c: Context<AppEnv>, next: () => Promise<void>, d: A
         "a workflow token may only deploy its own project's pull requests and deploy branch",
       ),
     );
+  }
+  if (d.suspended?.(actor.orgId) && !SUSPENDED_MAY(c)) {
+    return problemResponse(c, forbidden(SUSPENDED));
   }
   c.set("actor", actor);
   return withOrg(actor.orgId, next);

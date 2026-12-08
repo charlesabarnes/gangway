@@ -44,6 +44,7 @@ import {
   type ThemeArgs,
 } from "./setup-tool-specs.ts";
 import type { CallScope, ToolDeps } from "./tool-deps.ts";
+import { admitWrite } from "../tenancy/limits.ts";
 
 const text = (t: string): CallToolResult => ({ content: [{ type: "text", text: t }] });
 const failure = (t: string): CallToolResult => ({
@@ -103,16 +104,16 @@ export class Tools {
       this.#guard("catalog", () => this.catalog(scope, args.kind, args.template)),
     );
     s.registerTool("project", PROJECT_TOOL, (args) =>
-      this.#guard("project", () => this.project(scope, args)),
+      this.#guard("project", () => this.#writing(scope, () => this.project(scope, args))),
     );
     s.registerTool("theme", THEME_TOOL, (args) =>
-      this.#guard("theme", () => this.theme(scope, args)),
+      this.#guard("theme", () => this.#writing(scope, () => this.theme(scope, args))),
     );
     s.registerTool("secrets", SECRETS_TOOL, (args) =>
-      this.#guard("secrets", () => this.secrets(scope, args)),
+      this.#guard("secrets", () => this.#writing(scope, () => this.secrets(scope, args))),
     );
     s.registerTool("domains", DOMAINS_TOOL, (args) =>
-      this.#guard("domains", () => this.domains(scope, args)),
+      this.#guard("domains", () => this.#writing(scope, () => this.domains(scope, args))),
     );
     s.registerTool("share", SHARE_TOOL, (args) =>
       this.#guard("share", () => this.share(scope, args)),
@@ -142,6 +143,11 @@ export class Tools {
       return null;
     }
     return mayRebuild(actor, this.#d.ctx.previews.provenanceOf(id)) ? null : REDEPLOY_PERMISSION;
+  }
+
+  #writing<T>(scope: CallScope, run: () => T): T {
+    admitWrite(this.#d.ctx, scope.actor.orgId);
+    return run();
   }
 
   async #guard(tool: ToolName, run: () => string | Promise<string>): Promise<CallToolResult> {
