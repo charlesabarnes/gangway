@@ -32,7 +32,7 @@ export const CreateUserSchema = z
     sso: z.literal(true).optional(),
   })
   .refine((u) => [u.password, u.invite, u.sso].filter((v) => v !== undefined).length === 1, {
-    message: "give exactly one of: a first password, invite: true, or sso: true",
+    error: "give exactly one of: a first password, invite: true, or sso: true",
   });
 export type CreateUserRequest = z.infer<typeof CreateUserSchema>;
 
