@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { realpathSync } from "node:fs";
+import { readdirSync, realpathSync } from "node:fs";
 import { mkdir, readFile, readdir, stat, lstat, readlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pack, type Header } from "tar-stream";
@@ -322,7 +322,11 @@ describe("extractTarball rejects hostile archives", () => {
     const bytes = await tarBytes([
       { header: { name: "ok.txt", pax: { path: "evil\u0000.txt" } }, body: "x" },
     ]);
-    await expectReject(() => extractTarball(bytes, dest), "invalid_path");
+    // Newer tar-stream refuses the record itself; older ones hand the path on to our own check.
+    const err = await extractTarball(bytes, dest).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(TarballError);
+    expect(["invalid_path", "malformed_archive"]).toContain((err as TarballError).reason);
+    expect(readdirSync(dest)).toEqual([]);
   });
 
   test("two entries writing the same path", async () => {
