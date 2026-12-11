@@ -30,11 +30,11 @@ export const HostRegisterSchema = z
       .default({ memoryBytes: null, maxPreviews: null }),
   })
   .refine((h) => h.ports.rangeEnd >= h.ports.rangeStart, {
-    message: "ports.rangeEnd is below ports.rangeStart",
+    error: "ports.rangeEnd is below ports.rangeStart",
     path: ["ports", "rangeEnd"],
   })
   .refine((h) => h.upstream.dial === "direct" || h.upstream.proxy !== null, {
-    message: "a socks5 upstream needs its proxy",
+    error: "a socks5 upstream needs its proxy",
     path: ["upstream", "proxy"],
   });
 export type HostRegisterRequest = z.infer<typeof HostRegisterSchema>;
