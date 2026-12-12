@@ -56,6 +56,11 @@ function slugFor(c: Claim, org: string | null, random: boolean): string {
   return org === null ? name : `${name}--${org}`;
 }
 
+/** Services named by number: a service's name would be a chosen word in its address too. */
+export function numbered(exposed: ExposedService[]): ExposedService[] {
+  return exposed.map((e, n) => (e.primary ? e : { ...e, subdomain: `s${n}` }));
+}
+
 function createPreview(
   ctx: Pick<PreviewContext, "previews" | "now">,
   c: Claim,
@@ -150,9 +155,7 @@ export function claimPreview(
       ctx.domains?.resolve({ preview: c.input.domain, project: c.policy.project }) ??
       ctx.previewDomain(),
     host: c.host,
-    exposed: random
-      ? c.exposed.map((e, n) => (e.primary ? e : { ...e, subdomain: `s${n}` }))
-      : c.exposed,
+    exposed: random ? numbered(c.exposed) : c.exposed,
     allocate: (n) =>
       allocatePorts(c.host.ports, ctx.table.usedPorts(c.host.upstream.address), n, c.host.id),
   });

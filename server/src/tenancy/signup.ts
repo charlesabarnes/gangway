@@ -69,7 +69,6 @@ export class Signup {
     const { orgs, users, identities } = this.#d;
     const limits = must(this.#d.policy(), "signup was allowed").limits;
     const now = (this.#d.now ?? Date.now)();
-    // The slug ends every address in the org, so with random names it is random too.
     const slug = limits.randomNames
       ? randomSlug((s) => orgs.bySlug(s) !== undefined)
       : slugFor(identity.email, (s) => orgs.bySlug(s) !== undefined);
