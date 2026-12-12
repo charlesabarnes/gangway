@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import type { User } from "@gangway/shared/domain";
 import { must } from "@gangway/shared/must";
 import type { Org, OrgLimits } from "@gangway/shared/orgs-api";
@@ -41,6 +42,16 @@ export function slugFor(email: string, taken: (slug: string) => boolean): string
   }
 }
 
+export function randomSlug(taken: (slug: string) => boolean): string {
+  const alphabet = "abcdefghjkmnpqrstvwxyz0123456789";
+  for (;;) {
+    const slug = `o${Array.from(randomBytes(9), (b) => alphabet[b % 32]).join("")}`;
+    if (!taken(slug)) {
+      return slug;
+    }
+  }
+}
+
 export class Signup {
   readonly #d: SignupDeps;
 
@@ -58,7 +69,10 @@ export class Signup {
     const { orgs, users, identities } = this.#d;
     const limits = must(this.#d.policy(), "signup was allowed").limits;
     const now = (this.#d.now ?? Date.now)();
-    const slug = slugFor(identity.email, (s) => orgs.bySlug(s) !== undefined);
+    // The slug ends every address in the org, so with random names it is random too.
+    const slug = limits.randomNames
+      ? randomSlug((s) => orgs.bySlug(s) !== undefined)
+      : slugFor(identity.email, (s) => orgs.bySlug(s) !== undefined);
     const { org, roles } = insertOrg(this.#d, { slug, name: identity.email.slice(0, 64) }, now);
     orgs.setLimits(org.id, null, limits, "signup");
     const user = users.create({

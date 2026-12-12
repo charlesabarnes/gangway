@@ -1,15 +1,18 @@
-import { conflict, errorMessage, notFound } from "../errors.ts";
+import { conflict, errorMessage, forbidden, notFound } from "../errors.ts";
 import type { PreviewContext } from "./context.ts";
 
 /** Gives a live preview a new name in place: same containers, volumes and secrets. */
 export function relabelPreview(
-  ctx: Pick<PreviewContext, "table" | "logs" | "orgSuffix" | "previews">,
+  ctx: Pick<PreviewContext, "table" | "logs" | "orgSuffix" | "orgLimits" | "previews">,
   previewId: string,
   label: string,
 ): Map<string, string> {
   const preview = ctx.previews.get(previewId);
   if (!preview) {
     throw notFound(`no such preview: ${previewId}`);
+  }
+  if (ctx.orgLimits?.(preview.orgId)?.randomNames === true) {
+    throw forbidden("this org's plan gives every preview a random address; it cannot be renamed");
   }
   const primary = ctx.table.forPreview(previewId).find((e) => e.primary);
   if (!primary) {
