@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy Policy — gangway Cloud</title>
+    <meta
+      name="description"
+      content="What gangway Cloud keeps about you, why, and for how long. No ads, no sale of data, no tracking."
+    />
+    <link rel="canonical" href="https://gangway.sh/privacy.html" />
+    <meta name="theme-color" content="#0b2648" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="gangway" />
+    <meta property="og:url" content="https://gangway.sh/privacy.html" />
+    <meta property="og:title" content="Privacy Policy — gangway Cloud" />
+    <meta
+      property="og:description"
+      content="What gangway Cloud keeps about you, why, and for how long. No ads, no sale of data, no tracking."
+    />
+    <meta property="og:image" content="https://gangway.sh/assets/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="gangway, open source under Apache 2.0: full-stack artifacts on your domain, beside a list of decks, dashboards and tools and their states."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Fonts load without blocking the first paint; display=swap shows the fallback meanwhile. -->
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;0,500;1,400;1,500&display=swap"
+      media="print"
+      onload="this.media = 'all'"
+    />
+    <noscript
+      ><link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;0,500;1,400;1,500&display=swap"
+    /></noscript>
+    <script>
+      // Before first paint, so the page never flashes the wrong theme (js/theme.js keeps it after).
+      try {
+        var t = localStorage.getItem("gw-theme");
+        if (t !== "light" && t !== "dark")
+          t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+    <link rel="stylesheet" href="css/tokens/colors.css" />
+    <link rel="stylesheet" href="css/tokens/typography.css" />
+    <link rel="stylesheet" href="css/tokens/spacing.css" />
+    <link rel="stylesheet" href="css/tokens/effects.css" />
+    <link rel="stylesheet" href="css/tokens/base.css" />
+    <link rel="stylesheet" href="css/site.css" />
+    <link rel="stylesheet" href="css/cloud.css" />
+    <link rel="stylesheet" href="css/legal.css" />
+    <script src="js/menu.js" defer></script>
+    <script src="js/theme.js" defer></script>
+    <script src="js/visit.js" defer></script>
+    <script
+      type="module"
+      src="https://static.cloudflareinsights.com/beacon.min.js"
+      data-cf-beacon='{"token": "4b58efc5afe54d91965ad56830fe54ad"}'
+    ></script>
+  </head>
+  <body>
+    <div class="page">
+      <header class="site-header">
+        <a class="home" href="./" aria-label="gangway home">
+          <span class="lockup">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <rect class="mark-flag" x="10.5" y="6" width="11" height="6" />
+              <rect class="mark-red" x="4" y="14" width="11" height="6" />
+              <rect class="mark-ink" x="17" y="14" width="11" height="6" />
+              <path
+                class="mark-ribs"
+                d="M13.5 7.5v3M16 7.5v3M18.5 7.5v3M7 15.5v3M9.5 15.5v3M12 15.5v3M20 15.5v3M22.5 15.5v3M25 15.5v3"
+              />
+              <polygon class="mark-ink" points="2,22 30,22 26,28 6,28" />
+            </svg>
+            gangway
+          </span>
+        </a>
+        <button
+          class="menu-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="site-menu"
+          hidden
+        >
+          Menu
+        </button>
+        <div class="header-menu" id="site-menu">
+          <nav class="site-nav">
+            <a href="./#how">How it works</a>
+            <a href="./#install">Install</a>
+            <a href="docs/">Docs</a>
+            <a href="cloud.html">Gangway cloud</a>
+          </nav>
+          <div class="header-end">
+            <button class="theme-toggle" type="button" data-theme-toggle hidden>
+              <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+                />
+              </svg>
+              <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path
+                  d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+                />
+              </svg>
+            </button>
+            <span class="mono">Apache 2.0</span>
+            <a href="https://github.com/charlesabarnes/gangway">GitHub ↗</a>
+          </div>
+        </div>
+      </header>
+
+      <main class="cloud legal">
+        <div class="page-head">
+          <h1>Privacy policy</h1>
+          <p>What Gangway Cloud keeps about you, why, and for how long. Written to be read.</p>
+          <p class="legal-date">Last updated 11 December 2026</p>
+        </div>
+        <section class="legal-section">
+          <div class="legal-aside"><h2>The short version</h2></div>
+          <div class="legal-body">
+            <ul>
+              <li>
+                We keep the least data that lets Gangway Cloud work: an email address, a way to sign
+                in, and the things you deploy.
+              </li>
+              <li>We do not sell data. We do not show ads. We do not build profiles of people.</li>
+              <li>
+                We do not read what you deploy. The exception is a preview that someone reports, or
+                that an automatic safety check flags.
+              </li>
+              <li>Card numbers go to Stripe. We never see them.</li>
+              <li>
+                You can download your data and delete your account yourself, from your account page.
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="legal-section">
+          <div class="legal-aside"><h2>Who we are and what this covers</h2></div>
+          <div class="legal-body">
+            <p>
+              Gangway Cloud is run by Charles Barnes, in St. Louis, Missouri, USA. “We” means that
+              operator.
+            </p>
+            <p>This policy covers:</p>
+            <ul>
+              <li>the website <strong>gangway.sh</strong>,</li>
+              <li>
+                <strong>Gangway Cloud</strong>: your account at cloud.gangway.sh and the gangway we
+                host for you,
+              </li>
+              <li>the previews that a hosted gangway serves.</li>
+            </ul>
+            <p>
+              It does not cover a gangway that you install on your own server. That software sends
+              us nothing. Its one outside call is an update check that asks GitHub for the newest
+              release, and you can turn it off.
+            </p>
+          </div>
+        </section>
+
+        <section class="legal-section">
+          <div class="legal-aside"><h2>What we keep</h2></div>
+          <div class="legal-body">
+            <h3>Your account</h3>
+            <p>
+              Your email address, and the dates you signed up and confirmed it. If you set a
+              password, we keep a one-way hash of it and never the password. A sign-in session is
+              kept as a hash too.
+            </p>
+
+            <h3>Sign-in with Google or GitHub</h3>
+            <p>
+              If you sign in with Google or GitHub, we ask for your identity and your email address,
+              and nothing else.
+            </p>
+            <ul>
+              <li>
+                <strong>Google:</strong> we read your Google account ID, your email address, and
+                whether Google has verified it. Google’s consent screen also offers your name and
+                picture. We do not read them or keep them.
+              </li>
+              <li>
+                <strong>GitHub:</strong> we read your GitHub user ID and your primary verified email
+                address. We do not get access to your repositories.
+              </li>
+            </ul>
+            <p>
+              We keep three things: which provider you used, your ID there, and that email address.
+              We use them only to sign you in. The provider’s access token is used once, in that
+              moment, and is never stored. We do not share this data with anyone, and we do not use
+              it for ads or to train AI models. Our use of data from Google APIs follows the Google
+              API Services User Data Policy, including its Limited Use requirements.
+            </p>
+
+            <h3>Billing</h3>
+            <p>
+              Stripe takes your payment. We keep the Stripe IDs for your customer record and
+              subscription, and your plan. We do not receive or keep card numbers.
+            </p>
+
+            <h3>Your gangway and what you deploy</h3>
+            <p>
+              We host the source, files, databases, secrets and logs of your previews, because that
+              is the service. Secrets are encrypted where they are stored. We keep usage figures,
+              such as how many previews you run, to apply plan limits.
+            </p>
+            <p>
+              Your gangway keeps its own records: the people in your organization, their sessions
+              (with IP address and browser name), and an audit trail of who did what. Failed
+              sign-ins record the email address tried and the IP address.
+            </p>
+
+            <h3>Email</h3>
+            <p>
+              We send service email only: confirm your address, reset a password, an invitation from
+              a teammate, a notice about your plan or a limit. We send no marketing email unless you
+              joined a waitlist and asked to hear from us. If a message to you bounces or is marked
+              as spam, we keep that fact so we stop sending. Our email has no open tracking and no
+              click tracking.
+            </p>
+
+            <h3>The waitlist</h3>
+            <p>
+              If you join the waitlist on this site, we keep what you type in the form, the name of
+              your browser, and your country. We do not keep your IP address.
+            </p>
+
+            <h3>Abuse reports</h3>
+            <p>
+              If you report a preview, we keep the address you reported (without anything after a
+              “?”), the reason, your notes, and your email address if you chose to give it. To stop
+              floods of reports we keep a short scrambled form of your IP address. We cannot turn it
+              back into the address.
+            </p>
+          </div>
+        </section>
+
+        <section class="legal-section">
+          <div class="legal-aside"><h2>What we do not do</h2></div>
+          <div class="legal-body">
+            <ul>
+              <li>We do not sell, rent or trade personal data.</li>
+              <li>We do not run ads or use advertising trackers.</li>
+              <li>We do not follow you across other websites.</li>
+              <li>We do not use what you deploy to train AI models.</li>
+              <li>We do not keep a log of each request to your previews.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="legal-section">
+          <div class="legal-aside"><h2>Our access to what you deploy</h2></div>
+          <div class="legal-body">
+            <p>
+              We run the servers, so we are able to reach the data on them. We want to be exact
+              about that instead of promising it is impossible.
+            </p>
+            <p>
+              We do not look at the content of your previews, your databases or your secrets. We
+              open a preview or its data only when:
+            </p>
+            <ul>
+              <li>you ask us for help and that help needs it,</li>
+              <li>someone reports the preview, or a safety check flags it,</li>
+              <li>the law requires it.</li>
+            </ul>
+            <p>
+              An automatic check sends the address of each public preview (the hostname only, never
+              the page content) to Google Web Risk, to find phishing and malware. On a plan with
+              your own server, each time our systems use the administrator access to it, that use is
+              written to a log.
+            </p>
+          </div>
+        </section>
+
+        <section class="legal-section">
+          <div class="legal-aside"><h2>People who visit your previews</h2></div>
+          <div class="legal-body">
+            <p>
+              When someone opens one of your previews, we use their IP address in memory to limit
+              abuse. We pass it to your app, as any web host does. A wrong password on a protected
+              preview is logged with the IP address. We set a cookie only if the preview is private
+              or has a password, to remember that the visitor may see it.
+            </p>
+            <p>
+              What your app collects from its visitors is yours to decide and yours to answer for.
+            </p>
+          </div>
+        </section>
+
+        <section class="legal-section">
+          <div class="legal-aside"><h2>Cookies</h2></div>
+          <div class="legal-body">
+            <p>
+              We use cookies only to make sign-in work and to remember light or dark mode. None is
+              used for ads or tracking.
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Where</th>
+                  <th>Cookie</th>
+                  <th>What it does</th>
+                  <th>Lasts</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Cloud account</td>
+                  <td><code>gwc_session</code></td>
+                  <td>Keeps you signed in</td>
+                  <td>30 days</td>
+                </tr>
+                <tr>
+                  <td>Cloud account</td>
+                  <td><code>__Host-gwc_social</code></td>
+                  <td>Protects a Google or GitHub sign-in while it happens</td>
+                  <td>10 minutes</td>
+                </tr>
+                <tr>
+                  <td>Cloud account</td>
+                  <td><code>gw-theme</code></td>
+                  <td>Light or dark mode</td>
+                  <td>1 year</td>
+                </tr>
+                <tr>
+                  <td>Your gangway</td>
+                  <td><code>__Host-gw_session</code></td>
+                  <td>Keeps you signed in</td>
+                  <td>7 days unused, 30 days at most</td>
+                </tr>
+                <tr>
+                  <td>Your gangway</td>
+                  <td><code>gw_oidc</code></td>
+                  <td>Protects a single sign-on while it happens</td>
+                  <td>10 minutes</td>
+                </tr>
+                <tr>
+                  <td>A preview</td>
+                  <td><code>__Host-gw_pv</code>, <code>__Host-gw_pw</code></td>
+                  <td>Remembers that a visitor may see a private or password-protected preview</td>
+                  <td>8 hours, 7 days</td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              This website sets no cookies. It remembers light or dark mode in your browser’s own
+              storage.
+            </p>
+          </div>
+        </section>
+
+        <section class="legal-section">
+          <div class="legal-aside"><h2>Visits to this website</h2></div>
+          <div class="legal-body">
+            <p>
+              We count page views on gangway.sh in two ways. Our own counter keeps a total for each
+              page for each day and nothing about you. We also use Cloudflare Web Analytics, which
+              uses no cookies and does not identify visitors.
+            </p>
+            <p>
+              The site and the Cloud pages load their typefaces from Google Fonts, and the site is
+              served by GitHub Pages. Both see your IP address when your browser asks for a file, as
+              any web server does.
+            </p>
+          </div>
+        </section>
+
+        <section class="legal-section">
+          <div class="legal-aside"><h2>Companies that handle data for us</h2></div>
+          <div class="legal-body">
+            <p>
+              We use a small number of companies to run the service. Each gets only what its job
+              needs.
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Company</th>
+                  <th>Job</th>
+                  <th>What it handles</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>DigitalOcean</td>
+                  <td>Servers, in the eastern United States, and their weekly backups</td>
+                  <td>Your gangway and everything you deploy</td>
+                </tr>
+                <tr>
+                  <td>Cloudflare</td>
+                  <td>
+                    DNS, encrypted database backups, the “are you human” check at sign-up, site
+                    analytics, the waitlist
+                  </td>
+                  <td>
+                    Hostnames; account records in backups; your IP address during the check;
+                    waitlist entries
+                  </td>
+                </tr>
+                <tr>
+                  <td>Stripe</td>
+                  <td>Payments</td>
+                  <td>Your email address and card details</td>
+                </tr>
+                <tr>
+                  <td>Postmark</td>
+                  <td>Sending email</td>
+                  <td>Your email address and the messages we send you</td>
+                </tr>
+                <tr>
+                  <td>Google</td>
+                  <td>Sign-in with Google, Web Risk, Google Fonts</td>
+                  <td>
+                    Your sign-in, if you choose it; preview hostnames; your IP address when fonts
+                    load
+                  </td>
+                </tr>
+                <tr>
+                  <td>GitHub</td>
+                  <td>Sign-in with GitHub, hosting this website</td>
+                  <td>Your sign-in, if you choose it; your IP address when you visit the site</td>
+                </tr>
+                <tr>
+                  <td>Let’s Encrypt</td>
+                  <td>HTTPS certificates</td>
+                  <td>Hostnames</td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              We give data to no one else, unless a valid legal order requires it. If the law lets
+              us, we will tell you first.
+            </p>
+          </div>
+        </section>
+
+        <section class="legal-section">
+          <div class="legal-aside"><h2>How long we keep it</h2></div>
+          <div class="legal-body">
+            <ul>
+              <li>
+                <strong>Your account:</strong> for as long as it is open. When you delete it, it
+                goes at once.
+              </li>
+              <li>
+                <strong>Your gangway and previews:</strong> for as long as you keep them. If a paid
+                plan ends, the server is switched off, and after 7 days it is deleted with
+                everything on it. If you delete your account, it is deleted at once.
+              </li>
+              <li><strong>Database backups:</strong> 30 days, then they are gone.</li>
+              <li>
+                <strong>Account event log:</strong> we keep a log of account events, such as
+                sign-ins and plan changes. Some entries hold an email address. The log has no end
+                date, but when you delete your account, your address is cut out of it.
+              </li>
+              <li>
+                <strong>Abuse reports and takedown records:</strong> kept, so that repeat abuse can
+                be seen.
+              </li>
+              <li><strong>Billing records:</strong> as long as tax law requires.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="legal-section">
+          <div class="legal-aside"><h2>Your choices</h2></div>
+          <div class="legal-body">
+            <p>
+              Your account page at cloud.gangway.sh has a section named “Your data”. It has two
+              controls.
+            </p>
+            <ul>
+              <li>
+                <strong>Download my data</strong> gives you one file with everything we hold about
+                you: your account, your sign-in providers, your gangways, your plans and the log of
+                events on them. What you deployed is not in the file. It is on your gangway, where
+                you can take it out yourself.
+              </li>
+              <li>
+                <strong>Delete my account</strong> ends your subscriptions and deletes your account,
+                your gangways and everything on them, at once. Your email address is removed from
+                all our records. We send one last email to confirm it.
+              </li>
+            </ul>
+            <p>
+              After a deletion, copies in backups go when those backups expire. Stripe keeps its own
+              record of payments, as the law requires of it. Abuse reports about a page stay,
+              without your address.
+            </p>
+            <p>
+              One limit today: on a plan that uses the shared gangway, the button does not yet
+              delete your previews there. Delete them in your gangway first, or write to us and we
+              will.
+            </p>
+            <p>
+              To correct something, or to ask anything else about your data, write to
+              <a href="mailto:ahoy@gangway.sh">ahoy@gangway.sh</a>. We answer within 30 days. These
+              rights are the same wherever you live. If you are in the EU or the UK, you can also
+              complain to your data protection authority.
+            </p>
+          </div>
+        </section>
+
+        <section class="legal-section">
+          <div class="legal-aside"><h2>Security and where data lives</h2></div>
+          <div class="legal-body">
+            <p>
+              Data moves over HTTPS. Passwords and sign-in tokens are stored as hashes. Secrets and
+              server credentials are encrypted where they are stored. Each preview runs in its own
+              container.
+            </p>
+            <p>
+              Data is stored in the United States. If you use Gangway Cloud from another country,
+              your data is moved to and kept in the United States.
+            </p>
+            <p>
+              If we learn of a breach that affects your data, we will tell you by email without
+              delay.
+            </p>
+          </div>
+        </section>
+
+        <section class="legal-section">
+          <div class="legal-aside"><h2>Children</h2></div>
+          <div class="legal-body">
+            <p>
+              Gangway Cloud is not for children under 16, and we do not knowingly keep data about
+              them. If you think a child has made an account, tell us and we will delete it.
+            </p>
+          </div>
+        </section>
+
+        <section class="legal-section">
+          <div class="legal-aside"><h2>Changes and contact</h2></div>
+          <div class="legal-body">
+            <p>
+              If we change this policy in a way that matters, we will email account holders before
+              the change starts. The date at the top shows the latest version, and the full history
+              is public in the
+              <a href="https://github.com/charlesabarnes/gangway/commits/master/site/privacy.html"
+                >gangway repository</a
+              >.
+            </p>
+            <p>Questions: <a href="mailto:ahoy@gangway.sh">ahoy@gangway.sh</a>.</p>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <div class="wrap">
+          <span class="lockup lockup--sm">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <rect class="mark-flag" x="10.5" y="6" width="11" height="6" />
+              <rect class="mark-red" x="4" y="14" width="11" height="6" />
+              <rect class="mark-ink" x="17" y="14" width="11" height="6" />
+              <path
+                class="mark-ribs"
+                d="M13.5 7.5v3M16 7.5v3M18.5 7.5v3M7 15.5v3M9.5 15.5v3M12 15.5v3M20 15.5v3M22.5 15.5v3M25 15.5v3"
+              />
+              <polygon class="mark-ink" points="2,22 30,22 26,28 6,28" />
+            </svg>
+            gangway
+          </span>
+          <div class="footer-links">
+            <img src="assets/stl-flag.svg" alt="Flag of St. Louis" title="Made in St. Louis" />
+            <span>Apache 2.0 license</span>
+            <a href="https://github.com/charlesabarnes/gangway">GitHub ↗</a>
+            <a href="docs/">Docs</a>
+            <a href="badges.html">Badges</a>
+            <a href="llms.txt">llms.txt</a>
+            <a href="privacy.html">Privacy</a>
+            <a href="terms.html">Terms</a>
+            <a href="mailto:ahoy@gangway.sh">ahoy@gangway.sh</a>
+            <a href="./">Home</a>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,81 @@
+.legal-date {
+  font: 400 13px var(--font-sans);
+  color: var(--ink-muted);
+}
+.legal-section {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  padding: 32px 0;
+  border-bottom: 1px dotted var(--rule);
+}
+.legal-section:last-child {
+  border-bottom: 0;
+}
+.legal-aside {
+  flex: 0 1 200px;
+}
+.legal-aside h2 {
+  margin: 0;
+  font: italic 400 22px/1.15 var(--font-serif);
+}
+.legal-body {
+  flex: 1 1 480px;
+  min-width: 0;
+  max-width: 44em;
+  font: 400 16px/1.55 var(--font-serif);
+}
+.legal-body > :first-child {
+  margin-top: 0;
+}
+.legal-body > :last-child {
+  margin-bottom: 0;
+}
+.legal-body h3 {
+  margin: 28px 0 0;
+  font: 600 12px/1.2 var(--font-sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.legal-body p,
+.legal-body ul {
+  margin: 12px 0;
+  text-wrap: pretty;
+}
+.legal-body ul {
+  padding-left: 20px;
+}
+.legal-body li {
+  margin: 6px 0;
+}
+.legal-body a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.legal-body code {
+  font: 400 13px var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.legal-body table {
+  width: 100%;
+  margin: 16px 0;
+  border-collapse: collapse;
+  font: 400 14px/1.45 var(--font-sans);
+}
+.legal-body th,
+.legal-body td {
+  padding: 8px 12px 8px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px dotted var(--rule);
+}
+.legal-body th {
+  font-weight: 600;
+  border-bottom: 1px solid var(--ink);
+}
+/* An open decision. A page with one of these is not ready to publish. */
+.legal-body mark {
+  padding: 0 3px;
+  background: #ffe08a;
+  color: #1a1a1a;
+}
