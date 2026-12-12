@@ -42,7 +42,11 @@ export type Claim = {
 };
 
 // Another org's names end in "--" and its slug: slugify never makes "--", so no name can clash.
-function slugFor(c: Claim, org: string | null): string {
+// With `random` the address holds nothing the deployer wrote: the name they gave is the title.
+function slugFor(c: Claim, org: string | null, random: boolean): string {
+  if (random) {
+    return org === null ? unguessable() : `${unguessable()}--${org}`;
+  }
   const stem = slugify(c.input.name ?? c.input.title ?? defaultName(c.input.source, c.runtime));
   if (stem === "") {
     throw unprocessable("name has no usable characters");
@@ -52,16 +56,22 @@ function slugFor(c: Claim, org: string | null): string {
   return org === null ? name : `${name}--${org}`;
 }
 
+/** Services named by number: a service's name would be a chosen word in its address too. */
+export function numbered(exposed: ExposedService[]): ExposedService[] {
+  return exposed.map((e, n) => (e.primary ? e : { ...e, subdomain: `s${n}` }));
+}
+
 function createPreview(
   ctx: Pick<PreviewContext, "previews" | "now">,
   c: Claim,
   project: string,
+  random: boolean,
 ): Preview {
   const { template, project: owner } = c.policy;
   return ctx.previews.create({
     id: c.id,
     project,
-    title: c.input.title ?? null,
+    title: c.input.title ?? (random ? (c.input.name?.slice(0, 100) ?? null) : null),
     icon: c.input.icon ?? null,
     hostId: c.host.id,
     state: "building",
@@ -116,11 +126,20 @@ function claimRoutes(
 export function claimPreview(
   ctx: Pick<
     PreviewContext,
-    "instance" | "previews" | "domains" | "previewDomain" | "table" | "logs" | "now" | "orgSuffix"
+    | "instance"
+    | "previews"
+    | "domains"
+    | "previewDomain"
+    | "table"
+    | "logs"
+    | "now"
+    | "orgSuffix"
+    | "orgLimits"
   >,
   c: Claim,
 ): { preview: Preview; routes: PlannedRoute[] } {
-  const slug = slugFor(c, ctx.orgSuffix?.(c.input.actor.orgId) ?? null);
+  const random = ctx.orgLimits?.(c.input.actor.orgId)?.randomNames === true;
+  const slug = slugFor(c, ctx.orgSuffix?.(c.input.actor.orgId) ?? null, random);
   const project = projectNameFor(ctx.instance, slug);
   const existing = ctx.previews.getByProject(project);
   if (existing && existing.state !== "destroyed") {
@@ -136,7 +155,7 @@ export function claimPreview(
       ctx.domains?.resolve({ preview: c.input.domain, project: c.policy.project }) ??
       ctx.previewDomain(),
     host: c.host,
-    exposed: c.exposed,
+    exposed: random ? numbered(c.exposed) : c.exposed,
     allocate: (n) =>
       allocatePorts(c.host.ports, ctx.table.usedPorts(c.host.upstream.address), n, c.host.id),
   });
@@ -144,7 +163,7 @@ export function claimPreview(
     ctx.previews.delete(existing.id);
     ctx.logs.remove(existing.id);
   }
-  const preview = createPreview(ctx, c, project);
+  const preview = createPreview(ctx, c, project, random);
   claimRoutes(ctx, c, preview, routes);
   return { preview, routes };
 }
