@@ -30,96 +30,98 @@ const PASSWORDS = 'auth.passwords';
         </p>
       </div>
       <div class="flex min-w-0 flex-col gap-5">
-      <p class="flex items-center gap-2 text-[15px]" data-testid="sso-status">
-        <span
-          class="size-[9px] shrink-0"
-          [class]="configured() ? 'bg-ok' : 'bg-rule'"
-          aria-hidden="true"
-        ></span>
-        {{ configured() ? 'On' : 'Not set up' }}
-      </p>
-      <p class="flex flex-col gap-1 text-[13px] text-muted">
-        Redirect URI
-        <code class="font-mono text-sm text-ink break-all select-all" data-testid="redirect-uri">{{
-          redirect
-        }}</code>
-      </p>
-      <form class="flex flex-col gap-5" (submit)="$event.preventDefault(); save()">
-        <div class="grid gap-6 sm:grid-cols-2">
-          <label class="gw-label block"
-            >Issuer
-            <input
-              [class]="field"
-              type="url"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="https://auth.example.com/application/o/gangway/"
-              [value]="issuer()"
-              (input)="issuer.set($any($event.target).value)"
-              [disabled]="!canWrite() || managed(keys.issuer) || saving() !== null"
-              data-testid="oidc-issuer"
-          /></label>
-          <label class="gw-label block"
-            >Button text
-            <input
-              [class]="field"
-              type="text"
-              autocomplete="off"
-              [value]="label()"
-              (input)="label.set($any($event.target).value)"
-              [disabled]="!canWrite() || managed(keys.label) || saving() !== null"
-              data-testid="oidc-label"
-          /></label>
-          <label class="gw-label block"
-            >Client ID
-            <input
-              [class]="field"
-              type="text"
-              autocomplete="off"
-              spellcheck="false"
-              [value]="clientId()"
-              (input)="clientId.set($any($event.target).value)"
-              [disabled]="!canWrite() || managed(keys.clientId) || saving() !== null"
-              data-testid="oidc-client-id"
-          /></label>
-          <label class="gw-label block"
-            >Client secret
-            <input
-              [class]="field"
-              type="password"
-              autocomplete="off"
-              [placeholder]="secretSet() ? 'Saved; type a new one to replace it' : ''"
-              [value]="secret()"
-              (input)="secret.set($any($event.target).value)"
-              [disabled]="!canWrite() || managed(keys.secret) || saving() !== null"
-              data-testid="oidc-secret"
-          /></label>
-        </div>
-        <label class="flex items-center gap-2.5 text-[15px]">
-          <input
-            type="checkbox"
-            [checked]="passwords()"
-            (change)="passwords.set($any($event.target).checked)"
-            [disabled]="
-              !canWrite() || managed(keys.passwords) || saving() !== null || !configured()
-            "
-            data-testid="sso-passwords"
-          />
-          Also allow sign-in with a password
-        </label>
-        @if (canWrite()) {
-          <div class="flex flex-wrap items-center gap-3">
-            <button
-              appBtn
-              type="submit"
-              [disabled]="saving() !== null || !dirty()"
-              data-testid="save-sso"
-            >
-              {{ saving() === keys.issuer ? 'Saving…' : 'Save' }}
-            </button>
+        <p class="flex items-center gap-2 text-[15px]" data-testid="sso-status">
+          <span
+            class="size-[9px] shrink-0"
+            [class]="configured() ? 'bg-ok' : 'bg-rule'"
+            aria-hidden="true"
+          ></span>
+          {{ configured() ? 'On' : 'Not set up' }}
+        </p>
+        <p class="flex flex-col gap-1 text-[13px] text-muted">
+          Redirect URI
+          <code
+            class="font-mono text-sm text-ink break-all select-all"
+            data-testid="redirect-uri"
+            >{{ redirect }}</code
+          >
+        </p>
+        <form class="flex flex-col gap-5" (submit)="$event.preventDefault(); save()">
+          <div class="grid gap-6 sm:grid-cols-2">
+            <label class="gw-label block"
+              >Issuer
+              <input
+                [class]="field"
+                type="url"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="https://auth.example.com/application/o/gangway/"
+                [value]="issuer()"
+                (input)="issuer.set($any($event.target).value)"
+                [disabled]="!canWrite() || managed(keys.issuer) || saving() !== null"
+                data-testid="oidc-issuer"
+            /></label>
+            <label class="gw-label block"
+              >Button text
+              <input
+                [class]="field"
+                type="text"
+                autocomplete="off"
+                [value]="label()"
+                (input)="label.set($any($event.target).value)"
+                [disabled]="!canWrite() || managed(keys.label) || saving() !== null"
+                data-testid="oidc-label"
+            /></label>
+            <label class="gw-label block"
+              >Client ID
+              <input
+                [class]="field"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                [value]="clientId()"
+                (input)="clientId.set($any($event.target).value)"
+                [disabled]="!canWrite() || managed(keys.clientId) || saving() !== null"
+                data-testid="oidc-client-id"
+            /></label>
+            <label class="gw-label block"
+              >Client secret
+              <input
+                [class]="field"
+                type="password"
+                autocomplete="off"
+                [placeholder]="secretSet() ? 'Saved; type a new one to replace it' : ''"
+                [value]="secret()"
+                (input)="secret.set($any($event.target).value)"
+                [disabled]="!canWrite() || managed(keys.secret) || saving() !== null"
+                data-testid="oidc-secret"
+            /></label>
           </div>
-        }
-      </form>
+          <label class="flex items-center gap-2.5 text-[15px]">
+            <input
+              type="checkbox"
+              [checked]="passwords()"
+              (change)="passwords.set($any($event.target).checked)"
+              [disabled]="
+                !canWrite() || managed(keys.passwords) || saving() !== null || !configured()
+              "
+              data-testid="sso-passwords"
+            />
+            Also allow sign-in with a password
+          </label>
+          @if (canWrite()) {
+            <div class="flex flex-wrap items-center gap-3">
+              <button
+                appBtn
+                type="submit"
+                [disabled]="saving() !== null || !dirty()"
+                data-testid="save-sso"
+              >
+                {{ saving() === keys.issuer ? 'Saving…' : 'Save' }}
+              </button>
+            </div>
+          }
+        </form>
       </div>
     </div>
   `,

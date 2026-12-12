@@ -24,49 +24,49 @@ const KEY = 'updates.check';
         </p>
       </div>
       <div class="flex min-w-0 flex-col gap-5">
-      @if (status(); as s) {
-        @if (s.available) {
-          <div class="flex flex-col gap-2.5" role="status" data-testid="update-available">
-            <p class="flex items-center gap-2 text-[17px] font-medium">
-              <span class="size-[11px] shrink-0 bg-flag" aria-hidden="true"></span>gangway
-              {{ s.latest }} is available
+        @if (status(); as s) {
+          @if (s.available) {
+            <div class="flex flex-col gap-2.5" role="status" data-testid="update-available">
+              <p class="flex items-center gap-2 text-[17px] font-medium">
+                <span class="size-[11px] shrink-0 bg-flag" aria-hidden="true"></span>gangway
+                {{ s.latest }} is available
+              </p>
+              <p class="text-sm leading-normal text-muted">
+                Run the installer again, or on Unraid use Update in the Docker tab.
+              </p>
+              @if (s.url) {
+                <a
+                  appBtn
+                  variant="ghost"
+                  size="sm"
+                  class="self-start"
+                  [href]="s.url"
+                  target="_blank"
+                  rel="noopener"
+                  data-testid="release-notes"
+                  >Release notes</a
+                >
+              }
+            </div>
+          } @else if (s.latest) {
+            <p class="text-sm text-muted" data-testid="update-latest">
+              Latest release: <code class="font-mono">{{ s.latest }}</code>
             </p>
-            <p class="text-sm leading-normal text-muted">
-              Run the installer again, or on Unraid use Update in the Docker tab.
-            </p>
-            @if (s.url) {
-              <a
-                appBtn
-                variant="ghost"
-                size="sm"
-                class="self-start"
-                [href]="s.url"
-                target="_blank"
-                rel="noopener"
-                data-testid="release-notes"
-                >Release notes</a
-              >
-            }
-          </div>
-        } @else if (s.latest) {
-          <p class="text-sm text-muted" data-testid="update-latest">
-            Latest release: <code class="font-mono">{{ s.latest }}</code>
-          </p>
+          }
         }
-      }
-      <label class="flex items-center gap-3 self-start" data-testid="update-check">
-        <input
-          type="checkbox"
-          class="gw-box"
-          [checked]="check()"
-          [disabled]="!canWrite() || managed() || saving() === key"
-          (change)="setCheck($any($event.target).checked)"
-        />
-        <span class="text-[15px]">Check GitHub once a day for a new release</span>
-        @if (managed()) {
-          <span class="text-xs text-muted">managed by config</span>
-        }
-      </label>
+        <label class="flex items-center gap-3 self-start" data-testid="update-check">
+          <input
+            type="checkbox"
+            class="gw-box"
+            [checked]="check()"
+            [disabled]="!canWrite() || managed() || saving() === key"
+            (change)="setCheck($any($event.target).checked)"
+          />
+          <span class="text-[15px]">Check GitHub once a day for a new release</span>
+          @if (managed()) {
+            <span class="text-xs text-muted">managed by config</span>
+          }
+        </label>
       </div>
     </div>
   `,
