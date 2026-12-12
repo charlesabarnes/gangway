@@ -101,6 +101,7 @@ export default defineConfig({
           label: "Reference",
           items: [
             "reference/gangway-yml",
+            "reference/connector",
             "reference/security",
             "reference/limits",
             "reference/troubleshooting",

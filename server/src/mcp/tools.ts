@@ -26,6 +26,7 @@ import { saveTheme, showTheme } from "./theme-tool.ts";
 import { artifactPrompt, INSTRUCTIONS } from "./guide.ts";
 import { nameOf, resolveFor, visibleTo } from "./resolve.ts";
 import {
+  listed,
   MissingPermission,
   need,
   REDEPLOY_PERMISSION,
@@ -87,7 +88,7 @@ export class Tools {
         },
       ],
     }));
-    s.registerTool("deploy", DEPLOY_TOOL, (args, c) =>
+    s.registerTool("deploy", listed("deploy", DEPLOY_TOOL), (args, c) =>
       this.#guard("deploy", () =>
         this.deploy(scope, args, (progress, message) => {
           const token = c.mcpReq._meta?.progressToken;
@@ -102,10 +103,10 @@ export class Tools {
         }),
       ),
     );
-    s.registerTool("status", STATUS_TOOL, (args) =>
+    s.registerTool("status", listed("status", STATUS_TOOL), (args) =>
       this.#guard("status", () => this.status(scope, args.preview)),
     );
-    s.registerTool("logs", LOGS_TOOL, (args) =>
+    s.registerTool("logs", listed("logs", LOGS_TOOL), (args) =>
       this.#guard("logs", () =>
         this.logs(scope, args.preview, args.lines ?? 80, {
           source: args.source,
@@ -113,40 +114,40 @@ export class Tools {
         }),
       ),
     );
-    s.registerTool("destroy", DESTROY_TOOL, (args) =>
+    s.registerTool("destroy", listed("destroy", DESTROY_TOOL), (args) =>
       this.#guard("destroy", () => this.destroy(scope, args.preview)),
     );
-    s.registerTool("catalog", CATALOG_TOOL, (args) =>
+    s.registerTool("catalog", listed("catalog", CATALOG_TOOL), (args) =>
       this.#guard("catalog", () => this.catalog(scope, args.kind, args.template)),
     );
-    s.registerTool("project", PROJECT_TOOL, (args) =>
+    s.registerTool("project", listed("project", PROJECT_TOOL), (args) =>
       this.#guard("project", () => this.project(scope, args)),
     );
-    s.registerTool("connect_project", CONNECT_PROJECT_TOOL, (args) =>
+    s.registerTool("connect_project", listed("connect_project", CONNECT_PROJECT_TOOL), (args) =>
       this.#guard("connect_project", () => this.connectProject(scope, args)),
     );
-    s.registerTool("theme", THEME_TOOL, (args) =>
+    s.registerTool("theme", listed("theme", THEME_TOOL), (args) =>
       this.#guard("theme", () => this.theme(scope, args)),
     );
-    s.registerTool("set_theme", SET_THEME_TOOL, (args) =>
+    s.registerTool("set_theme", listed("set_theme", SET_THEME_TOOL), (args) =>
       this.#guard("set_theme", () => this.setTheme(scope, args)),
     );
-    s.registerTool("secrets", SECRETS_TOOL, (args) =>
+    s.registerTool("secrets", listed("secrets", SECRETS_TOOL), (args) =>
       this.#guard("secrets", () => this.secrets(scope, args)),
     );
-    s.registerTool("set_secrets", SET_SECRETS_TOOL, (args) =>
+    s.registerTool("set_secrets", listed("set_secrets", SET_SECRETS_TOOL), (args) =>
       this.#guard("set_secrets", () => this.setSecrets(scope, args)),
     );
-    s.registerTool("domains", DOMAINS_TOOL, (args) =>
+    s.registerTool("domains", listed("domains", DOMAINS_TOOL), (args) =>
       this.#guard("domains", () => this.domains(scope, args)),
     );
-    s.registerTool("set_domains", SET_DOMAINS_TOOL, (args) =>
+    s.registerTool("set_domains", listed("set_domains", SET_DOMAINS_TOOL), (args) =>
       this.#guard("set_domains", () => this.setDomains(scope, args)),
     );
-    s.registerTool("share", SHARE_TOOL, (args) =>
+    s.registerTool("share", listed("share", SHARE_TOOL), (args) =>
       this.#guard("share", () => this.share(scope, args)),
     );
-    s.registerTool("extend", EXTEND_TOOL, (args) =>
+    s.registerTool("extend", listed("extend", EXTEND_TOOL), (args) =>
       this.#guard("extend", () => this.extend(scope, args)),
     );
     return s;
