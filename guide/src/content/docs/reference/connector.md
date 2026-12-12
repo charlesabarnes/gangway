@@ -82,8 +82,9 @@ Disconnect it at any time under **Account → Connected agents**.
 ## What it sends and keeps
 
 The connector receives what the assistant sends it: the files to deploy, names and settings. It
-sends back states, URLs and logs. All of that stays on the gangway server you connected to. A
-gangway you host yourself sends nothing to us.
+sends back states, URLs and logs, and the assistant's provider handles those answers under its own
+terms. What you deploy is stored on the gangway server you connected to. A gangway you host
+yourself sends nothing to us.
 
 Tokens are short-lived and refreshed; a refresh token works once. gangway keeps an audit trail of
 changes, which an admin can read under **Admin → Audit**.
