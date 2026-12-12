@@ -26,6 +26,7 @@ const FROM_KEY = 'mail.from';
           over.
         </p>
       </div>
+      <div class="flex min-w-0 flex-col gap-5">
       <p class="flex items-center gap-2 text-[15px]" data-testid="email-status">
         <span
           class="size-[9px] shrink-0"
@@ -140,6 +141,7 @@ const FROM_KEY = 'mail.from';
           <p class="text-sm text-danger" role="alert" data-testid="test-error">{{ e }}</p>
         }
       }
+      </div>
     </div>
   `,
 })

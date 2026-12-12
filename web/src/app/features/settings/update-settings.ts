@@ -23,6 +23,7 @@ const KEY = 'updates.check';
           <code class="font-mono" data-testid="version">{{ status()?.current ?? '…' }}</code>.
         </p>
       </div>
+      <div class="flex min-w-0 flex-col gap-5">
       @if (status(); as s) {
         @if (s.available) {
           <div class="flex flex-col gap-2.5" role="status" data-testid="update-available">
@@ -66,6 +67,7 @@ const KEY = 'updates.check';
           <span class="text-xs text-muted">managed by config</span>
         }
       </label>
+      </div>
     </div>
   `,
 })

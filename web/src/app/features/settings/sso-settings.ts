@@ -26,10 +26,10 @@ const PASSWORDS = 'auth.passwords';
         <p class="gw-section-note">
           People sign in through an OpenID Connect provider: Authentik, Keycloak, Google Workspace
           or another. Only accounts you add under Admin → Users get in; the provider proves who they
-          are. Register this redirect URI with the provider:
-          <span class="font-mono text-sm break-all" data-testid="redirect-uri">{{ redirect }}</span>
+          are. Register the redirect URI with the provider.
         </p>
       </div>
+      <div class="flex min-w-0 flex-col gap-5">
       <p class="flex items-center gap-2 text-[15px]" data-testid="sso-status">
         <span
           class="size-[9px] shrink-0"
@@ -37,6 +37,12 @@ const PASSWORDS = 'auth.passwords';
           aria-hidden="true"
         ></span>
         {{ configured() ? 'On' : 'Not set up' }}
+      </p>
+      <p class="flex flex-col gap-1 text-[13px] text-muted">
+        Redirect URI
+        <code class="font-mono text-sm text-ink break-all select-all" data-testid="redirect-uri">{{
+          redirect
+        }}</code>
       </p>
       <form class="flex flex-col gap-5" (submit)="$event.preventDefault(); save()">
         <div class="grid gap-6 sm:grid-cols-2">
@@ -114,6 +120,7 @@ const PASSWORDS = 'auth.passwords';
           </div>
         }
       </form>
+      </div>
     </div>
   `,
 })
