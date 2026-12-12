@@ -264,7 +264,7 @@ export const STATUS_TOOL = {
       preview: PreviewRef.optional().describe("A name, URL or id. Omit to list them all."),
     }),
   ),
-  annotations: { readOnlyHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
 };
 
 export const LOGS_TOOL = {
@@ -289,7 +289,7 @@ export const LOGS_TOOL = {
         .describe("Runtime lines of one service only, e.g. web or postgres."),
     }),
   ),
-  annotations: { readOnlyHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
 };
 
 export const DESTROY_TOOL = {
@@ -323,5 +323,5 @@ export const CATALOG_TOOL = {
         .describe("A template id from the list, e.g. deck/status: returns its files to adapt."),
     }),
   ),
-  annotations: { readOnlyHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
 };

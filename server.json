@@ -1,0 +1,36 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.charlesabarnes/gangway",
+  "title": "gangway",
+  "description": "Deploy apps, sites and artifacts from an AI agent to HTTPS URLs on your own server.",
+  "version": "0.7.0",
+  "websiteUrl": "https://gangway.sh",
+  "repository": {
+    "url": "https://github.com/charlesabarnes/gangway",
+    "source": "github"
+  },
+  "icons": [
+    {
+      "src": "https://gangway.sh/assets/icon-512.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    },
+    {
+      "src": "https://gangway.sh/assets/favicon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": ["any"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.{domain}/",
+      "variables": {
+        "domain": {
+          "description": "The preview domain of your gangway server, as chosen at install (for example preview.example.com). Sign-in is OAuth; there is no key to paste.",
+          "isRequired": true
+        }
+      }
+    }
+  ]
+}
