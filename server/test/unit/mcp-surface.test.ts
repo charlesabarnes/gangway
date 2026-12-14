@@ -8,6 +8,7 @@ import { staticTokenVerifier, tokenActor } from "../../src/auth/actor.ts";
 import { artifactPrompt, INSTRUCTIONS } from "../../src/mcp/guide.ts";
 import { MAX_BYTES } from "../../src/mcp/pack.ts";
 import { resolvePreview } from "../../src/mcp/resolve.ts";
+import { WriteRates } from "../../src/previews/write-rates.ts";
 import { PUSH_WORKFLOW_PATH_IN_REPO, WORKFLOW_PATH_IN_REPO } from "../../src/projects/workflow.ts";
 import { silentLogger } from "../helpers/logger.ts";
 import { setupTools } from "../helpers/mcp-tools.ts";
@@ -263,6 +264,29 @@ describe("the mcp surface", () => {
     expect(res.status).toBe(200);
     const result = (await s.messages(res)).find((m) => m.id === 2)!.result;
     expect(result.isError).toBeFalsy();
+  });
+
+  test("a deploy past the org's write rate is a tool error that says when to retry", async () => {
+    const s = surface();
+    s.ctx.writeRates = new WriteRates(() => ({ burst: 1, perMinute: 30 }), { now: () => 5 });
+    const deployed = async (id: number, name: string) => {
+      const res = await s.modern(id, "tools/call", {
+        name: "deploy",
+        arguments: { files: { "index.html": "<p>hi</p>" }, name, visibility: "public" },
+      });
+      return (await s.messages(res)).find((m) => m.id === id)!.result;
+    };
+    expect((await deployed(2, "first")).isError).toBeFalsy();
+    const refused = await deployed(3, "second");
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0].text).toContain("too fast; try again in 2s");
+    const edited = await s.modern(4, "tools/call", {
+      name: "deploy",
+      arguments: { preview: "first", files: { "index.html": "<p>again</p>" } },
+    });
+    const again = (await s.messages(edited)).find((m) => m.id === 4)!.result;
+    expect(again.isError).toBe(true);
+    expect(again.content[0].text).toContain("too fast; try again in 2s");
   });
 
   test("tool schemas are plain JSON Schema, and arguments are still checked", async () => {

@@ -45,6 +45,7 @@ import type { SourceStore } from "./source/store.ts";
 import { dropProjectNetwork, writeStack } from "./stack-file.ts";
 import { releaseFor } from "./steps.ts";
 import { waitAnswering, waitHealthy } from "./wait.ts";
+import { admitWrite } from "./write-rates.ts";
 import { admitChange, checkStorage } from "../tenancy/limits.ts";
 import { admitStart, makeAwakeRoom } from "./sleep.ts";
 
@@ -173,6 +174,7 @@ function announce(
 export async function redeploy(ctx: PreviewContext, input: RedeployInput): Promise<RedeployResult> {
   const id = input.previewId;
   const { host, sources } = await checkRebuildable(ctx, input);
+  admitWrite(ctx, input.actor);
   const { preview, abort, done, settle } = claimRebuild(ctx, id);
 
   const buildId = ulid(ctx.now());

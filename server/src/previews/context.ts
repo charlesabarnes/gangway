@@ -29,6 +29,7 @@ import type { Shares } from "../share/shares.ts";
 import type { Slots } from "../util/async.ts";
 import type { OrgLimits } from "@gangway/shared/orgs-api";
 import type { Blocks } from "../tenancy/blocks.ts";
+import type { WriteRates } from "./write-rates.ts";
 
 export type PreviewTimings = {
   startTimeoutMs: number;
@@ -95,6 +96,7 @@ export type PreviewContext = {
   orgLimits?: ((orgId: string) => OrgLimits | undefined) | undefined;
   /** Suspended orgs and taken-down hostnames: changes refused, and 410 where served. */
   blocks?: Blocks | undefined;
+  writeRates?: WriteRates | undefined;
 };
 
 export type PlanningContext = Pick<

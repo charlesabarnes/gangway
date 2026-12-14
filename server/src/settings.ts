@@ -224,6 +224,8 @@ export const SETTINGS = {
   limitsRequestsClient: def("limits.requests.client", z.coerce.number().int().min(0), 1200),
   limitsRequestsPreview: def("limits.requests.preview", z.coerce.number().int().min(0), 12000),
   limitsSocketsClient: def("limits.websockets.client", z.coerce.number().int().min(0), 100),
+  limitsWritesOrgBurst: def("limits.writes.org.burst", z.coerce.number().int().min(0), 30),
+  limitsWritesOrg: def("limits.writes.org.perMinute", z.coerce.number().int().min(0), 30),
   // Days kept before the daily prune deletes them; 0 keeps them for good.
   retentionEvents: def("retention.events.days", z.coerce.number().int().min(0), 30),
   retentionAudit: def("retention.audit.days", z.coerce.number().int().min(0), 0),

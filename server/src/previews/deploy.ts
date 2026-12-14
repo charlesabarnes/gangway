@@ -36,6 +36,7 @@ import type { Workdir } from "./source/workdir.ts";
 import { readModel, writeStack, type Planned } from "./stack-file.ts";
 import { releaseFor, seedFor } from "./steps.ts";
 import { waitAnswering, waitHealthy } from "./wait.ts";
+import { admitWrite } from "./write-rates.ts";
 import { makeAwakeRoom, type AwakeContext } from "./sleep.ts";
 
 export { urlsFor };
@@ -307,6 +308,7 @@ export async function deploy(ctx: PreviewContext, input: DeployInput): Promise<D
     checkContainerAllowed(input.actor, `deploying from ${input.source.kind}`, true);
   }
   checkWatermarkAllowed(input.actor, input.watermark);
+  admitWrite(ctx, input.actor);
   const id = ulid(ctx.now());
   const policy = ctx.policy.resolve({
     source: input.source,
