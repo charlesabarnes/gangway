@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HARD_NAVIGATE, isServerReturn, safeReturnUrl } from '../../core/auth.guard';
@@ -17,10 +18,14 @@ const SSO_ERRORS: Record<string, string> = {
 
 @Component({
   selector: 'app-login',
-  imports: [AuthCard, Btn, ErrorAlert, RouterLink],
+  imports: [AuthCard, Btn, ErrorAlert, NgTemplateOutlet, RouterLink],
   template: `
-    <app-auth-card heading="Log in">
-      <span lede>Use the account your gangway admin gave you.</span>
+    <app-auth-card [heading]="auth.signup() ? 'Welcome to gangway' : 'Log in'">
+      <span lede>{{
+        auth.signup()
+          ? 'Sign in, or create an account. It takes a minute.'
+          : 'Use the account your gangway admin gave you.'
+      }}</span>
 
       @if (auth.unreachable()) {
         <app-error-alert class="mb-[18px] block px-3 py-2.5" data-testid="unreachable">
@@ -32,21 +37,52 @@ const SSO_ERRORS: Record<string, string> = {
           e
         }}</app-error-alert>
       }
-      @if (auth.oidc(); as label) {
+      @if (auth.signup()) {
         <a
           appBtn
-          [variant]="auth.passwords() ? 'ghost' : 'primary'"
           class="w-full !py-[13px] !text-sm !tracking-[.14em]"
+          [href]="createHref()"
+          data-testid="create"
+          >Create account</a
+        >
+        <a
+          appBtn
+          variant="ghost"
+          class="mt-3 w-full !py-[13px] !text-sm !tracking-[.14em]"
           [href]="ssoHref()"
           data-testid="sso"
-          >{{ label }}</a
+          >Sign in</a
         >
         @if (auth.passwords()) {
-          <p class="my-[18px] text-center text-xs text-muted">or with a password</p>
+          <details class="mt-[18px]" data-testid="password-disclosure">
+            <summary class="cursor-pointer text-center text-xs text-muted hover:text-ink">
+              Sign in with a password
+            </summary>
+            <div class="mt-[18px]">
+              <ng-container [ngTemplateOutlet]="passwordForm" />
+            </div>
+          </details>
+        }
+      } @else {
+        @if (auth.oidc(); as label) {
+          <a
+            appBtn
+            [variant]="auth.passwords() ? 'ghost' : 'primary'"
+            class="w-full !py-[13px] !text-sm !tracking-[.14em]"
+            [href]="ssoHref()"
+            data-testid="sso"
+            >{{ label }}</a
+          >
+          @if (auth.passwords()) {
+            <p class="my-[18px] text-center text-xs text-muted">or with a password</p>
+          }
+        }
+        @if (auth.passwords()) {
+          <ng-container [ngTemplateOutlet]="passwordForm" />
         }
       }
 
-      @if (auth.passwords()) {
+      <ng-template #passwordForm>
         <form (submit)="submit($event)" novalidate class="space-y-[18px]">
           @if (error(); as e) {
             <app-error-alert class="px-3 py-2.5" data-testid="error">{{ e }}</app-error-alert>
@@ -107,7 +143,7 @@ const SSO_ERRORS: Record<string, string> = {
             }
           </button>
         </form>
-      }
+      </ng-template>
     </app-auth-card>
   `,
 })
@@ -134,6 +170,7 @@ export class Login {
     const to = safeReturnUrl(this.#route.snapshot.queryParamMap.get('returnUrl'));
     return `/v1/auth/oidc/start?next=${encodeURIComponent(to)}`;
   });
+  protected readonly createHref = computed(() => `${this.ssoHref()}&prompt=create`);
 
   protected readonly lockedFor = signal(0);
   protected readonly countdown = computed(() => {

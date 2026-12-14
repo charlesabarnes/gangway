@@ -237,6 +237,7 @@ export function publicRoutes(pub: Hono<AppEnv>, { ctx, auth, identity, gate }: P
     sessionMaxAgeSec: Math.floor(identity.sessions.timings.absoluteMs / 1000),
     sso: identity.sso,
     passwords: identity.passwords,
+    signup: identity.signup,
     gate: {
       lookup: (host) => table.lookup(host),
       orgOf: (previewId) => acrossOrgs(() => ctx.previews.get(previewId))?.orgId,

@@ -9,6 +9,7 @@ export type AnonymousSession = {
   passwordReset?: boolean;
   oidc?: { label: string } | null;
   passwords?: boolean;
+  signup?: boolean;
 };
 
 export type SessionInfo =

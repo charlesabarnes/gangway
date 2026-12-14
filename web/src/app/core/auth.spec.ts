@@ -20,6 +20,11 @@ const ADA: SessionInfo = {
 };
 const ANON: SessionInfo = { authenticated: false, setupRequired: false };
 const FIRST_RUN: SessionInfo = { authenticated: false, setupRequired: true };
+const HOSTED_FIRST_RUN: SessionInfo = {
+  ...FIRST_RUN,
+  oidc: { label: 'Sign in with Example' },
+  signup: true,
+};
 
 function setup() {
   TestBed.configureTestingModule({
@@ -127,6 +132,21 @@ describe('guards', () => {
     expect(await setup().go('/previews', FIRST_RUN)).toBe('/setup');
     TestBed.resetTestingModule();
     expect(await setup().go('/login', FIRST_RUN)).toBe('/setup');
+  });
+
+  it('where people may sign up, a first run shows the public the login page', async () => {
+    expect(await setup().go('/previews', HOSTED_FIRST_RUN)).toBe('/login?returnUrl=%2Fpreviews');
+    TestBed.resetTestingModule();
+    expect(await setup().go('/', HOSTED_FIRST_RUN)).toBe('/login?returnUrl=%2Fpreviews');
+    TestBed.resetTestingModule();
+    expect(await setup().go('/login', HOSTED_FIRST_RUN)).toBe('/login');
+    TestBed.resetTestingModule();
+    expect(await setup().go('/setup?token=x', HOSTED_FIRST_RUN)).toBe('/setup?token=x');
+  });
+
+  it('a sign-up flag with no provider still sends a first run to setup', async () => {
+    const info: SessionInfo = { authenticated: false, setupRequired: true, signup: true };
+    expect(await setup().go('/previews', info)).toBe('/setup');
   });
 
   it('the login page sends a signed-in user onward, to a safe returnUrl only', async () => {

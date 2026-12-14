@@ -53,7 +53,8 @@
     "setupRequired": true,
     "passwordReset": false,
     "oidc": null,
-    "passwords": true
+    "passwords": true,
+    "signup": false
   },
   "sessionUser": {
     "authenticated": true,
