@@ -128,6 +128,7 @@ function dispatchDeps(
 ): DispatchDeps {
   const { ctx, http } = d;
   const { table } = ctx;
+  const unindexed = unindexedFor(d);
   return {
     baseDomain: d.baseDomain,
     previewDomains: () => ctx.domains?.wildcards() ?? [ctx.previewDomain()],
@@ -139,8 +140,8 @@ function dispatchDeps(
     restricted: http.gate.restricts,
     wake: waker(d),
     font: serveKitFont,
-    site: siteFor(d),
-    upstream: upstreamFor(d),
+    site: siteFor(d, unindexed),
+    upstream: upstreamFor(d, unindexed),
     handlers: {
       app: surfaceHandler(http.app, "app"),
       api: surfaceHandler(http.app, "api"),
@@ -234,7 +235,35 @@ function waker({ ctx, config, logger }: NetworkDeps): NonNullable<DispatchDeps["
   };
 }
 
-function siteFor({ ctx, settings }: NetworkDeps): NonNullable<DispatchDeps["site"]> {
+const UNINDEXED_FOR_MS = 60_000;
+const UNINDEXED_KEPT = 10_000;
+
+export function unindexedFor(
+  { ctx, settings }: Pick<NetworkDeps, "ctx" | "settings">,
+  now: () => number = Date.now,
+): (entry: RouteEntry) => boolean {
+  const known = new Map<string, { plan: boolean; until: number }>();
+  const byPlan = (previewId: string): boolean => {
+    const at = now();
+    const hit = known.get(previewId);
+    if (hit && hit.until > at) {
+      return hit.plan;
+    }
+    if (known.size >= UNINDEXED_KEPT) {
+      known.clear();
+    }
+    const org = settings.orgOfPreview(previewId);
+    const plan = org !== null && ctx.orgLimits?.(org)?.randomNames === true;
+    known.set(previewId, { plan, until: at + UNINDEXED_FOR_MS });
+    return plan;
+  };
+  return (entry) => entry.visibility === "unlisted" || byPlan(entry.previewId);
+}
+
+function siteFor(
+  { ctx, settings }: NetworkDeps,
+  unindexed: (entry: RouteEntry) => boolean,
+): NonNullable<DispatchDeps["site"]> {
   return async (req, entry) => {
     const site = await ctx.sites?.open(entry.previewId);
     if (!site) {
@@ -245,7 +274,7 @@ function siteFor({ ctx, settings }: NetworkDeps): NonNullable<DispatchDeps["site
     const org = settings.orgOfPreview(entry.previewId);
     const asOrg = <T>(fn: () => T): T => (org === null ? fn() : withOrg(org, fn));
     return serveSite(req, site, {
-      unlisted: entry.visibility === "unlisted",
+      unlisted: unindexed(entry),
       kitDir: renderDist(),
       ...(lib
         ? {
@@ -257,7 +286,10 @@ function siteFor({ ctx, settings }: NetworkDeps): NonNullable<DispatchDeps["site
   };
 }
 
-function upstreamFor({ ctx, config, sharedByOrgs }: NetworkDeps): PerHostUpstream {
+function upstreamFor(
+  { ctx, config, sharedByOrgs }: NetworkDeps,
+  noindex: (entry: RouteEntry) => boolean,
+): PerHostUpstream {
   const sharedDomains = () =>
     sharedByOrgs?.() ? (ctx.domains?.wildcards() ?? [ctx.previewDomain()]) : [];
   return new PerHostUpstream((hostId) => {
@@ -269,6 +301,7 @@ function upstreamFor({ ctx, config, sharedByOrgs }: NetworkDeps): PerHostUpstrea
           timeoutMs: config.upstreamTimeoutMs,
           publicPort: config.publicPort,
           sharedDomains,
+          noindex,
         })
       : null;
   });
