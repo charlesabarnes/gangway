@@ -32,6 +32,7 @@ const TEAM: OrgBillingOverview = {
   plans: FREE.plans.map((p) => ({ ...p, current: p.id === 'team' })),
 };
 const PLAN = '/v1/org/billing/plan';
+const tick = () => new Promise((done) => setTimeout(done, 5));
 
 async function page(o: { overview?: OrgOverview; query?: Record<string, string> } = {}) {
   const went: string[] = [];
@@ -155,11 +156,35 @@ describe('the plan section of the org page', () => {
   it('thanks the person back from payment and reads the plan again', async () => {
     const r = await billed(FREE, { billing: 'done' });
     expect(r.text('billing-thanks')).toBe('Thank you. The new plan is on within a minute.');
+    await tick();
     r.http.expectOne('/v1/org/billing').flush(TEAM);
     r.http.expectOne('/v1/org').flush({ ...ACME, planLabel: 'Team' });
     await r.settle();
     expect(r.text('billing-plan')).toBe('Team');
     expect(r.text('plan-label')).toBe('Team');
+  });
+
+  it('back from payment, a first read that fails is tried again', async () => {
+    const r = await page({ query: { billing: 'done' } });
+    r.http
+      .expectOne('/v1/org/billing')
+      .flush({ title: 'bad gateway', detail: 'x' }, { status: 502, statusText: 'x' });
+    await r.settle();
+    await tick();
+    r.http.expectOne('/v1/org/billing').flush(TEAM);
+    r.http.expectOne('/v1/org').flush({ ...ACME, planLabel: 'Team' });
+    await r.settle();
+    expect(r.text('billing-plan')).toBe('Team');
+  });
+
+  it('an answer that comes after the person left the page sends them nowhere', async () => {
+    const r = await billed(FREE);
+    r.byTestId('billing-pay')!.click();
+    const pending = r.http.expectOne(PLAN);
+    r.fixture.destroy();
+    pending.flush({ url: 'https://pay.example/c/1' });
+    await new Promise((done) => setTimeout(done));
+    expect(r.went).toEqual([]);
   });
 
   it('says no thanks on an ordinary visit', async () => {

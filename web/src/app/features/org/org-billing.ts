@@ -5,7 +5,6 @@ import {
   DestroyRef,
   InjectionToken,
   computed,
-  effect,
   inject,
   output,
   signal,
@@ -19,6 +18,8 @@ import { QueryCache } from '../../core/query';
 import { Btn } from '../../ui/button';
 import { ErrorAlert } from '../../ui/error-alert';
 import { Skeleton } from '../../ui/skeleton';
+
+const BILLING_RECHECKS = 12;
 
 export const BILLING_RECHECK_MS = new InjectionToken<number>('BILLING_RECHECK_MS', {
   providedIn: 'root',
@@ -161,20 +162,24 @@ export class OrgBilling {
   protected readonly going = signal(false);
   protected readonly error = signal<string | null>(null);
 
+  #gone = false;
+
   constructor() {
+    const destroyed = inject(DestroyRef);
+    destroyed.onDestroy(() => (this.#gone = true));
     if (!this.returned()) return;
     inject(Location).replaceState('/org');
-    const delay = inject(BILLING_RECHECK_MS);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const loaded = effect(() => {
-      if (!this.plan.loaded()) return;
-      loaded.destroy();
-      timer = setTimeout(() => {
-        void this.plan.refresh();
-        this.changed.emit();
-      }, delay);
-    });
-    inject(DestroyRef).onDestroy(() => clearTimeout(timer));
+    void this.#recheck(inject(BILLING_RECHECK_MS));
+  }
+
+  async #recheck(delay: number): Promise<void> {
+    await this.plan.refresh();
+    for (let left = BILLING_RECHECKS; left > 0; left--) {
+      await new Promise((r) => setTimeout(r, delay));
+      if (this.#gone || this.plan.data()?.plan.paid) return;
+      this.changed.emit();
+      await this.plan.refresh();
+    }
   }
 
   protected async go(plan?: string): Promise<void> {
@@ -186,7 +191,7 @@ export class OrgBilling {
       const { url } = await firstValueFrom(
         this.#http.post<{ url: string }>('/v1/org/billing/plan', body),
       );
-      this.#navigate(url);
+      if (!this.#gone) this.#navigate(url);
     } catch (e) {
       this.error.set(toProblem(e).detail);
       this.going.set(false);
