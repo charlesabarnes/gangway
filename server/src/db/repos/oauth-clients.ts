@@ -64,6 +64,16 @@ export class OAuthClientsRepo {
     ).changes;
   }
 
+  evictOldestUnused(): boolean {
+    const done = this.#db.run(
+      `DELETE FROM oauth_clients WHERE id = (
+         SELECT c.id FROM oauth_clients c WHERE c.last_used_at IS NULL
+            AND NOT EXISTS (SELECT 1 FROM oauth_grants g WHERE g.client_id = c.id)
+          ORDER BY c.created_at, c.rowid LIMIT 1)`,
+    );
+    return done.changes > 0;
+  }
+
   purgeIdle(before: number): number {
     return this.#db.run(
       `DELETE FROM oauth_clients WHERE last_used_at < $before
