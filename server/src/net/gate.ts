@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { sourceKey, type LoginLimiter } from "../auth/limiter.ts";
+import { sourceKey, type FailureCeiling, type LoginLimiter } from "../auth/limiter.ts";
 import type { Passwords } from "../auth/password.ts";
 import type { RouteEntry } from "../routing/table.ts";
 import {
@@ -27,12 +27,13 @@ export type GateOptions = {
   sharedPassword?: (entry: RouteEntry) => { hash: string; salt: string } | null;
   passwords?: Pick<Passwords, "verify">;
   limiter?: Pick<LoginLimiter, "check" | "fail" | "succeed">;
+  ceiling?: Pick<FailureCeiling, "retryAfterSec" | "fail">;
   onPasswordFailure?: (entry: RouteEntry, clientIp: string, reason: "wrong" | "throttled") => void;
   loginDefault?: (entry: RouteEntry) => boolean;
 };
 
-type ResolvedOptions = Required<Omit<GateOptions, "passwords" | "limiter" | "onPasswordFailure">> &
-  Pick<GateOptions, "passwords" | "limiter" | "onPasswordFailure">;
+type Loose = "passwords" | "limiter" | "ceiling" | "onPasswordFailure";
+type ResolvedOptions = Required<Omit<GateOptions, Loose>> & Pick<GateOptions, Loose>;
 type Secret = { hash: string; salt: string; fp: string };
 type Visit = {
   entry: RouteEntry;
@@ -197,7 +198,8 @@ export class PreviewGate {
     const given = form.get("password") ?? "";
 
     const source = sourceKey(clientIp || "unknown");
-    const throttled = this.#throttled(entry, clientIp, source, to);
+    const guesser = `${entry.previewId}|${source}`;
+    const throttled = this.#throttled(entry, clientIp, { source, guesser }, to);
     if (throttled) {
       return throttled;
     }
@@ -211,11 +213,12 @@ export class PreviewGate {
       );
     }
     if (!ok) {
-      this.#o.limiter?.fail(source, entry.previewId);
+      this.#o.limiter?.fail(source, guesser);
+      this.#o.ceiling?.fail(entry.previewId);
       this.#o.onPasswordFailure?.(entry, clientIp, "wrong");
       return passwordPage(entry.hostname, to, "That password is not right.", 401);
     }
-    this.#o.limiter?.succeed(entry.previewId);
+    this.#o.limiter?.succeed(guesser);
     return new Response(null, {
       status: 303,
       headers: {
@@ -226,9 +229,17 @@ export class PreviewGate {
     });
   }
 
-  #throttled(entry: RouteEntry, clientIp: string, source: string, to: string): Response | null {
-    const verdict = this.#o.limiter?.check(source, entry.previewId) ?? { ok: true };
-    if (verdict.ok) {
+  #throttled(
+    entry: RouteEntry,
+    clientIp: string,
+    who: { source: string; guesser: string },
+    to: string,
+  ): Response | null {
+    const verdict = this.#o.limiter?.check(who.source, who.guesser) ?? { ok: true };
+    const wait =
+      this.#o.ceiling?.retryAfterSec(entry.previewId) ??
+      (verdict.ok ? null : verdict.retryAfterSec);
+    if (wait === null) {
       return null;
     }
     this.#o.onPasswordFailure?.(entry, clientIp, "throttled");
@@ -236,10 +247,10 @@ export class PreviewGate {
       passwordPage(
         entry.hostname,
         to,
-        `Too many attempts. Try again in ${Math.ceil(verdict.retryAfterSec / 60)} minute(s).`,
+        `Too many attempts. Try again in ${Math.ceil(wait / 60)} minute(s).`,
         429,
       ),
-      verdict.retryAfterSec,
+      wait,
     );
   }
 
