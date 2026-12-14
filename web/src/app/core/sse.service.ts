@@ -195,7 +195,7 @@ export class SseService {
   }
 
   #signOut(): void {
-    this.#auth.clear();
+    this.#auth.expire();
     const at = this.#router.url;
     void this.#router.navigate(['/login'], {
       queryParams: at === '/' ? {} : { returnUrl: at },

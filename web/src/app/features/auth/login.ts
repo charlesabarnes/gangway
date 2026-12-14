@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { HARD_NAVIGATE, isServerReturn, safeReturnUrl } from '../../core/auth.guard';
+import { HARD_NAVIGATE, isServerReturn, providerUrl, safeReturnUrl } from '../../core/auth.guard';
 import { AuthService } from '../../core/auth.service';
 import { toProblem } from '../../core/problem';
 import { Btn } from '../../ui/button';
@@ -39,6 +39,11 @@ const SSO_ERRORS: Record<string, string> = {
         }}</app-error-alert>
       }
       @if (auth.signup()) {
+        @if (signedOut) {
+          <p class="mb-[18px] text-center text-xs text-muted" data-testid="signed-out">
+            You are signed out.
+          </p>
+        }
         <a
           appBtn
           class="w-full !py-[13px] !text-sm !tracking-[.14em]"
@@ -55,7 +60,7 @@ const SSO_ERRORS: Record<string, string> = {
           >Sign in</a
         >
         @if (auth.passwords()) {
-          <details class="mt-[18px]" data-testid="password-disclosure">
+          <details class="mt-[18px]" [open]="passwordAsked" data-testid="password-disclosure">
             <summary class="cursor-pointer text-center text-xs text-muted hover:text-ink">
               Sign in with a password
             </summary>
@@ -168,11 +173,11 @@ export class Login {
     if (reason === 'no-account' && this.auth.signup()) return NO_SIGNUP;
     return reason === null ? null : (SSO_ERRORS[reason] ?? SSO_ERRORS['failed']!);
   });
-  protected readonly ssoHref = computed(() => {
-    const to = safeReturnUrl(this.#route.snapshot.queryParamMap.get('returnUrl'));
-    return `/v1/auth/oidc/start?next=${encodeURIComponent(to)}`;
-  });
-  protected readonly createHref = computed(() => `${this.ssoHref()}&prompt=create`);
+  readonly #returnUrl = this.#route.snapshot.queryParamMap.get('returnUrl');
+  protected readonly ssoHref = computed(() => providerUrl(this.#returnUrl));
+  protected readonly createHref = computed(() => providerUrl(this.#returnUrl, true));
+  protected readonly signedOut = this.#route.snapshot.queryParamMap.has('signed-out');
+  protected readonly passwordAsked = this.#route.snapshot.queryParamMap.has('password');
 
   protected readonly lockedFor = signal(0);
   protected readonly countdown = computed(() => {

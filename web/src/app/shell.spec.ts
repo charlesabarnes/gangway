@@ -115,9 +115,9 @@ describe('the app shell', () => {
     await r.settle();
     r.byTestId('logout')!.click();
     r.http.expectOne('/v1/auth/logout').error(new ProgressEvent('error'));
-    await r.until(() => TestBed.inject(Router).url === '/login', 'navigation to /login');
+    await r.until(() => TestBed.inject(Router).url.startsWith('/login'), 'navigation to /login');
     expect(TestBed.inject(AuthService).authenticated()).toBe(false);
-    expect(TestBed.inject(Router).url).toBe('/login');
+    expect(TestBed.inject(Router).url).toBe('/login?signed-out=1');
   });
 
   it('says so when the server is draining or gone, and says nothing when it is fine', async () => {

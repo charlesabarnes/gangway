@@ -25,6 +25,32 @@ export const HARD_NAVIGATE = new InjectionToken<(url: string) => void>('HARD_NAV
   factory: () => (url: string) => location.assign(url),
 });
 
+export function providerUrl(returnUrl: string | null | undefined, create = false): string {
+  const start = `/v1/auth/oidc/start?next=${encodeURIComponent(safeReturnUrl(returnUrl))}`;
+  return create ? `${start}&prompt=create` : start;
+}
+
+const STAY = ['sso', 'signed-out', 'password'];
+const SENT_AT = 'gw-sso-sent';
+const SENT_WINDOW_MS = 10_000;
+
+function justSent(): boolean {
+  try {
+    const at = Number(sessionStorage.getItem(SENT_AT));
+    if (Date.now() - at < SENT_WINDOW_MS) return true;
+    sessionStorage.setItem(SENT_AT, String(Date.now()));
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+function reloadWhenRestored(): void {
+  addEventListener('pageshow', (e) => {
+    if (e.persisted) location.reload();
+  });
+}
+
 export const authGuard: CanActivateFn = async (_route, state) => {
   const auth = inject(AuthService);
   const router = inject(Router);
@@ -39,16 +65,24 @@ export const authGuard: CanActivateFn = async (_route, state) => {
 export const anonymousOnly: CanActivateFn = async (route) => {
   const auth = inject(AuthService);
   const router = inject(Router);
+  const hardNavigate = inject(HARD_NAVIGATE);
+  const query = route.queryParamMap;
   await auth.ensureLoaded();
   if (auth.authenticated()) {
-    const to = safeReturnUrl(route.queryParamMap.get('returnUrl'));
+    const to = safeReturnUrl(query.get('returnUrl'));
     if (isServerReturn(to)) {
-      inject(HARD_NAVIGATE)(to);
+      hardNavigate(to);
       return false;
     }
     return router.parseUrl(to);
   }
-  if (auth.setupRequired() && !auth.signup())
+  if (auth.signup()) {
+    if (STAY.some((flag) => query.has(flag)) || justSent()) return true;
+    reloadWhenRestored();
+    hardNavigate(providerUrl(query.get('returnUrl'), query.has('create')));
+    return false;
+  }
+  if (auth.setupRequired())
     return router.createUrlTree(['/setup'], { queryParams: route.queryParams });
   return true;
 };

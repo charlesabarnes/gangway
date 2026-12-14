@@ -229,6 +229,36 @@ describe('Login', () => {
     await r.settle();
   });
 
+  it('/login?password=1 opens the password form where people may sign up', async () => {
+    const r = await open({ password: '1' });
+    await session(r, { ...EXAMPLE, passwords: true, signup: true });
+    expect((r.byTestId('password-disclosure') as HTMLDetailsElement).open).toBe(true);
+    expect(r.byTestId('signed-out')).toBeNull();
+  });
+
+  it('after signing out it says so and still offers both ways back in', async () => {
+    const went: string[] = [];
+    const r = await render(Login, {
+      routes: ROUTES,
+      providers: [
+        routeWith({ 'signed-out': '1' }),
+        { provide: HARD_NAVIGATE, useValue: (u: string) => went.push(u) },
+      ],
+    });
+    await session(r, { ...EXAMPLE, passwords: true, signup: true });
+    expect(r.text('signed-out')).toBe('You are signed out.');
+    expect(r.byTestId('create')).not.toBeNull();
+    expect(r.byTestId('sso')?.getAttribute('href')).toBe('/v1/auth/oidc/start?next=%2F');
+    expect(went).toEqual([]);
+  });
+
+  it('with sign-up off, signing out adds no line to the page', async () => {
+    const r = await open({ 'signed-out': '1' });
+    await session(r, { ...EXAMPLE, passwords: true });
+    expect(r.byTestId('signed-out')).toBeNull();
+    expect(r.el.querySelector('h1')?.textContent).toBe('Log in');
+  });
+
   it('where people may sign up and passwords are off, there is no disclosure', async () => {
     const r = await open();
     await session(r, { ...EXAMPLE, passwords: false, signup: true });
