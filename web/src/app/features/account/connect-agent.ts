@@ -78,8 +78,11 @@ export function recipes(
       label: 'Claude app',
       steps: [
         {
-          note: 'In Claude on the web, desktop or phone, open Settings → Connectors and choose "Add custom connector". Name it gangway and paste this address:',
+          note: 'In Claude on the web or desktop, open Customize → Connectors, choose "+ Add", then "Add custom connector". Paste this address:',
           code: url,
+        },
+        {
+          note: 'On a Team or Enterprise plan, an owner adds it first under Organization settings → Connectors.',
         },
         { note: 'Claude opens this site to sign in; approve it here.' },
         {
