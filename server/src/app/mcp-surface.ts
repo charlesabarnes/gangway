@@ -5,10 +5,11 @@ import type { Actor, TokenVerifier } from "../auth/actor.ts";
 import { isOAuthActor } from "../oauth/server.ts";
 import type { AppEnv } from "./env.ts";
 import { errorHandler, problemResponse } from "./problem.ts";
-import { forbidden, notFound, unauthorized } from "../errors.ts";
+import { AppError, forbidden, notFound, unauthorized } from "../errors.ts";
 import type { Logger } from "../logger.ts";
 import type { SurfaceHandler } from "../net/dispatch.ts";
 import { untimed } from "../net/idle.ts";
+import { LARGE_JSON_BODY_BYTES, readCapped } from "../util/body.ts";
 import { ulid } from "../util/ulid.ts";
 import type { Tools } from "../mcp/tools.ts";
 import type { SecretUploads } from "../mcp/secret-uploads.ts";
@@ -41,6 +42,19 @@ const SCOPE_FOR: Record<Permission, Scope | undefined> = {
   // Project and org secrets come with the secrets scope's targets, chosen on the consent page.
   "repos.secrets": "secrets",
 };
+export const MCP_BODY_BYTES = LARGE_JSON_BODY_BYTES;
+
+async function bounded(req: Request): Promise<Request | null> {
+  const bytes = await readCapped(req, MCP_BODY_BYTES);
+  if (!bytes) {
+    return null;
+  }
+  const headers = new Headers(req.headers);
+  headers.delete("content-length");
+  headers.delete("transfer-encoding");
+  return new Request(req.url, { method: req.method, headers, body: bytes, signal: req.signal });
+}
+
 const STEP_UP_SCOPES: Record<Scope, string> = {
   read: "read",
   deploy: "read deploy",
@@ -49,6 +63,7 @@ const STEP_UP_SCOPES: Record<Scope, string> = {
   projects: "read deploy projects",
   themes: "read deploy themes",
   secrets: "read deploy secrets",
+  operator: "operator",
   admin: "admin",
 };
 
@@ -73,6 +88,7 @@ export class McpSurface {
       {
         responseMode: "sse",
         keepAliveMs: 15_000,
+        maxRequestBodySize: MCP_BODY_BYTES,
         onerror: (err) => {
           d.logger.warn("mcp request rejected", { err: err.message });
         },
@@ -201,18 +217,34 @@ export class McpSurface {
     return scope;
   }
 
-  async #serve(req: Request, c: Context<AppEnv>): Promise<Response> {
-    if (req.headers.has("origin")) {
+  async #serve(raw: Request, c: Context<AppEnv>): Promise<Response> {
+    if (raw.headers.has("origin")) {
       return problemResponse(c, forbidden("browser requests are not accepted on the MCP surface"));
     }
 
-    const header = req.headers.get("authorization");
+    const header = raw.headers.get("authorization");
     const presented = header ? BEARER.exec(header)?.[1] : undefined;
     const actor = presented ? await this.#d.verifyToken(presented) : null;
     if (!actor) {
       return problemResponse(c, unauthorized(), { "www-authenticate": this.#challenge() });
     }
-    untimed(req);
+    if (actor.kind === "token" && actor.scopes.includes("operator")) {
+      return problemResponse(
+        c,
+        forbidden('a token with the "operator" scope is not accepted on the MCP surface'),
+      );
+    }
+    untimed(raw);
+    const req = await bounded(raw);
+    if (!req) {
+      return problemResponse(
+        c,
+        new AppError(
+          "payload_too_large",
+          `the request body is larger than ${MCP_BODY_BYTES} bytes; send big sources with deploy upload: "new"`,
+        ),
+      );
+    }
     const missing = await this.#stepUp(req, actor);
     if (missing) {
       return problemResponse(

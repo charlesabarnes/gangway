@@ -35,6 +35,8 @@ const SCOPE_HELP: Record<Scope, string> = {
   themes: "Make and change artifact themes, and choose the server's default.",
   secrets:
     'Set and remove secrets where you choose below; lists names, never values. For an agent or CI that supplies keys.',
+  operator:
+    'Create, limit, suspend and bill orgs across the server, and read the audit log. For a back office; not accepted on MCP.',
   admin: 'Everything, including users, roles and settings.',
 };
 const EXPIRY = [

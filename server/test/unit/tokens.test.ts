@@ -71,6 +71,26 @@ describe("minting", () => {
     }
   });
 
+  test("the operator scope is minted by an admin and carries no settings or hosts", async () => {
+    const t = await make();
+    const bob = await t.person("bob@example.com", "member");
+    expect(() => t.tokens.mint(bob.actor, { name: "nope", scopes: ["operator"] })).toThrow(
+      /does not cover the "operator" scope/,
+    );
+    const { secret } = t.tokens.mint(ENV, { name: "back-office", scopes: ["operator"] });
+    const used = (await t.tokens.verify(secret))!;
+    expect([...used.permissions].sort()).toEqual(["audit.read", "instance.orgs"]);
+    const owned = t.tokens.mint(t.adaActor, { name: "mine", scopes: ["operator"] });
+    const mine = (await t.tokens.verify(owned.secret))!;
+    expect([...mine.permissions].sort()).toEqual(["audit.read", "instance.orgs"]);
+    for (const p of ["settings.write", "hosts.manage", "previews.read", "tokens.manage_own"]) {
+      expect(can(used, p as never)).toBe(false);
+    }
+    expect(() => t.tokens.mint(used, { name: "more", scopes: ["operator"] })).toThrow(
+      /cannot create API tokens/,
+    );
+  });
+
   test("a secrets token keeps its targets, which widen it only within its person's role", async () => {
     const t = await make();
     const bob = await t.person("bob@example.com", "member");

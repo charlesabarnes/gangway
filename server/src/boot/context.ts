@@ -17,6 +17,7 @@ import type { SiteStore } from "../previews/site.ts";
 import type { SourceStore } from "../previews/source/store.ts";
 import type { Workdirs } from "../previews/source/workdir.ts";
 import { PreviewStates } from "../previews/state.ts";
+import { WriteRates } from "../previews/write-rates.ts";
 import { SecretBox, loadOrCreateSecretsKey } from "../secrets/box.ts";
 import { Secrets } from "../secrets/secrets.ts";
 import { SETTINGS } from "../settings.ts";
@@ -113,6 +114,10 @@ export function createPreviewContext(core: Core, d: PreviewParts): PreviewWiring
     }),
     ...buildParts(core),
     privateAvailable: () => settings.get(SETTINGS.surfacesUi),
+    writeRates: new WriteRates(() => ({
+      burst: settings.get(SETTINGS.limitsWritesOrgBurst),
+      perMinute: settings.get(SETTINGS.limitsWritesOrg),
+    })),
     // A separate semaphore, so a burst of preview password forms never queues an operator's login.
     passwords: {
       passwords: previewPasswords,
