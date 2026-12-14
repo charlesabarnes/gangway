@@ -75,6 +75,13 @@ export type Takedown = {
   createdAt: number;
 };
 
+export type PersonDeleted = {
+  user: { id: string };
+  orgsDeleted: { id: string; slug: string }[];
+  orgsLeft: { id: string; slug: string; admins: number }[];
+  previewsDeleted: number;
+};
+
 export type MyOrg = {
   id: string;
   slug: string;

@@ -130,6 +130,10 @@ export class ArtifactThemesRepo {
     this.#db.run("DELETE FROM artifact_themes WHERE id = $id", { id });
     this.#byId.delete(id);
   }
+
+  forget(): void {
+    this.#byId.clear();
+  }
 }
 
 /** A template someone made: its files as they will be deployed, before the title is filled in. */

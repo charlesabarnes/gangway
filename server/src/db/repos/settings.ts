@@ -105,6 +105,10 @@ export class SqliteOrgSettingsStore implements OrgSettingsStore {
     this.#version++;
   }
 
+  forget(): void {
+    this.#changed();
+  }
+
   set(org: string, key: string, value: unknown): void {
     this.#db.run(
       `INSERT INTO org_settings (org_id, key, value_json, updated_at) VALUES ($org, $key, $v, $now)

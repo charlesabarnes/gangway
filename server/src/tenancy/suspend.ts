@@ -18,7 +18,7 @@ export type SuspendDeps = {
   audit: AuditSink;
 };
 
-const blocksOf = (ctx: PreviewContext): Blocks => ctx.blocks ?? (ctx.blocks = new Blocks());
+export const blocksOf = (ctx: PreviewContext): Blocks => ctx.blocks ?? (ctx.blocks = new Blocks());
 
 function orgOf(d: SuspendDeps, id: string): Org {
   const org = d.orgs.get(id);
