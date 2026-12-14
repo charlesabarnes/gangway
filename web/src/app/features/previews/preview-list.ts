@@ -9,6 +9,7 @@ import { ConfirmDialog } from '../../ui/confirm-dialog';
 import { ConnectionDot } from '../../ui/connection-dot';
 import { EmptyState } from '../../ui/empty-state';
 import { ErrorAlert } from '../../ui/error-alert';
+import { FirstRun } from './first-run';
 import { RelativeTimePipe } from '../../ui/relative-time.pipe';
 import { PasswordBadge } from '../../ui/password-badge';
 import { PreviewIconTile } from '../../ui/preview-icon';
@@ -34,6 +35,7 @@ const SOURCE_KINDS: SourceKind[] = ['pr', 'git', 'image', 'tarball', 'agent', 'm
     ConnectionDot,
     EmptyState,
     ErrorAlert,
+    FirstRun,
     PasswordBadge,
     PreviewIconTile,
     RelativeTimePipe,
@@ -229,28 +231,7 @@ const SOURCE_KINDS: SourceKind[] = ['pr', 'git', 'image', 'tarball', 'agent', 'm
             </button>
           </app-empty-state>
         } @else if (!store.error()) {
-          <app-empty-state heading="No previews yet">
-            @if (canDeploy()) {
-              <p>
-                <a
-                  routerLink="/new"
-                  class="text-ink underline underline-offset-2"
-                  data-testid="empty-new"
-                  >Create one</a
-                >
-                from a runtime's starter or by dropping in files — or deploy from the API. It will
-                appear here as it happens, no refresh needed.
-              </p>
-            } @else {
-              <p>
-                Deploy one from the API and it will appear here as it happens — no refresh needed.
-              </p>
-            }
-            <pre
-              class="mt-4 overflow-x-auto bg-log p-3 text-left font-mono text-xs text-log-fg"
-              data-testid="curl"
-              >{{ curl }}</pre>
-          </app-empty-state>
+          <app-first-run />
         }
       </div>
     </section>
@@ -287,11 +268,6 @@ export class PreviewList {
       return u;
     }
   };
-  protected readonly curl = [
-    `curl -X POST ${typeof location === 'undefined' ? '' : location.origin}/v1/previews \\`,
-    `  -H "Authorization: Bearer $GANGWAY_TOKEN" -H 'content-type: application/json' \\`,
-    `  -d '{"name":"hello","source":{"kind":"image","image":"traefik/whoami:v1.10","port":80}}'`,
-  ].join('\n');
 
   protected readonly states = signal<ReadonlySet<string>>(new Set());
   protected readonly source = signal('');
