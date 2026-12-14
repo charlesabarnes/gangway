@@ -115,7 +115,7 @@ describe('PreviewList', () => {
 
   it('a row appears without a refresh when a deploy happens, and follows its states', async () => {
     const r = await open({ previews: [] });
-    expect(r.text('empty')).toContain('No previews yet');
+    expect(r.text('first-run')).toContain('Make your first preview');
     expect(r.text('curl')).toContain('/v1/previews');
 
     const echo = p('echo', { state: 'building' });
@@ -319,6 +319,62 @@ describe('source labels', () => {
     const withIt = await open({ permissions: ['previews.read', 'previews.deploy'], previews: [] });
     expect(withIt.byTestId('new')?.getAttribute('href')).toBe('/new');
     expect(withIt.byTestId('empty-new')?.getAttribute('href')).toBe('/new');
+  });
+});
+
+describe('PreviewList: first run', () => {
+  const FULL: Permission[] = ['previews.read', 'previews.deploy', 'tokens.manage_own'];
+
+  it('an org with no previews sees the first-run view, not the filters message', async () => {
+    const r = await open({ permissions: FULL, previews: [] });
+    expect(r.text('first-run')).toContain('Make your first preview');
+    expect(r.byTestId('empty')).toBeNull();
+    expect(r.allByTestId('row')).toHaveLength(0);
+  });
+
+  it('offers Connect Claude and Make something, each with its route', async () => {
+    const r = await open({ permissions: FULL, previews: [] });
+    expect(r.text('first-connect')).toBe('Connect Claude');
+    expect(r.byTestId('first-connect')?.getAttribute('href')).toBe('/account#connect-agent');
+    expect(r.text('empty-new')).toBe('Make something');
+    expect(r.byTestId('empty-new')?.getAttribute('href')).toBe('/new');
+  });
+
+  it('keeps the API hint inside a closed details', async () => {
+    const r = await open({ permissions: FULL, previews: [] });
+    const hint = r.byTestId('api-hint') as HTMLDetailsElement;
+    expect(hint.tagName).toBe('DETAILS');
+    expect(hint.open).toBe(false);
+    expect(hint.querySelector('summary')?.textContent).toContain('Use the API instead');
+    expect(hint.querySelector('[data-testid="curl"]')?.textContent).toContain('/v1/previews');
+  });
+
+  it('hides each choice from a person without its permission', async () => {
+    const noTokens = await open({
+      permissions: ['previews.read', 'previews.deploy'],
+      previews: [],
+    });
+    expect(noTokens.byTestId('first-connect')).toBeNull();
+    expect(noTokens.byTestId('empty-new')).not.toBeNull();
+    TestBed.resetTestingModule();
+    const noDeploy = await open({
+      permissions: ['previews.read', 'tokens.manage_own'],
+      previews: [],
+    });
+    expect(noDeploy.byTestId('first-connect')).not.toBeNull();
+    expect(noDeploy.byTestId('empty-new')).toBeNull();
+    TestBed.resetTestingModule();
+    const neither = await open({ permissions: ['previews.read'], previews: [] });
+    expect(neither.byTestId('first-run')).not.toBeNull();
+    expect(neither.byTestId('first-connect')).toBeNull();
+    expect(neither.byTestId('empty-new')).toBeNull();
+    expect(neither.byTestId('api-hint')).not.toBeNull();
+  });
+
+  it('a search that matches nothing in an empty org still says so', async () => {
+    const r = await open({ permissions: FULL, previews: [], query: { q: 'zzz' } });
+    expect(r.text('empty')).toContain('Nothing matches');
+    expect(r.byTestId('first-run')).toBeNull();
   });
 });
 
