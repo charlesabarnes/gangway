@@ -8,6 +8,7 @@ import { Btn } from '../../ui/button';
 import { ErrorAlert } from '../../ui/error-alert';
 import { AuthCard, FIELD, LABEL } from './auth-card';
 
+const NO_SIGNUP = 'An account could not be made for that sign-in. Try again later.';
 const SSO_ERRORS: Record<string, string> = {
   'no-account': 'There is no account here for that sign-in. Ask your gangway admin to add you.',
   failed: 'Signing in with the identity provider did not work. Try again.',
@@ -164,6 +165,7 @@ export class Login {
   // Where the identity provider's callback sent the browser back, and why.
   protected readonly ssoError = computed(() => {
     const reason = this.#route.snapshot.queryParamMap.get('sso');
+    if (reason === 'no-account' && this.auth.signup()) return NO_SIGNUP;
     return reason === null ? null : (SSO_ERRORS[reason] ?? SSO_ERRORS['failed']!);
   });
   protected readonly ssoHref = computed(() => {

@@ -205,6 +205,14 @@ describe('Login', () => {
     expect(sso.className).toContain('border-ink');
   });
 
+  it('where people may sign up, a refused sign-in does not point at an admin', async () => {
+    const r = await open({ sso: 'no-account' });
+    await session(r, { ...EXAMPLE, passwords: true, signup: true });
+    const said = r.byTestId('sso-error')?.textContent ?? '';
+    expect(said).toContain('An account could not be made');
+    expect(said).not.toContain('admin');
+  });
+
   it('where people may sign up, the password form waits behind a closed disclosure', async () => {
     const r = await open();
     await session(r, { ...EXAMPLE, passwords: true, signup: true });
