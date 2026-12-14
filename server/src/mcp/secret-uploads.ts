@@ -9,13 +9,15 @@ import { compareCodeUnits } from "../util/compare.ts";
 
 const TTL_MS = 10 * 60_000;
 export const MAX_SECRET_UPLOAD_BYTES = 64 * 1024;
-const MAX_PER_OWNER = 5;
-const MAX_PENDING = 50;
+const MAX_PER_OWNER = 3;
+const MAX_PER_ORG = 5;
+const MAX_PENDING = 500;
 const ID = /^[A-Za-z0-9_-]{43}$/;
 const ESCAPES: Record<string, string> = { n: "\n", r: "\r", t: "\t" };
 
 type Slot = {
   owner: string;
+  orgId: string;
   expiresAt: number;
   values: Record<string, string> | null;
 };
@@ -110,10 +112,17 @@ export class SecretUploads {
   issue(actor: Actor): SecretUploadIssued {
     this.#sweep();
     const owner = actorId(actor);
-    if ([...this.#slots.values()].filter((s) => s.owner === owner).length >= MAX_PER_OWNER) {
+    const held = [...this.#slots.values()].filter((s) => s.orgId === actor.orgId);
+    if (held.filter((s) => s.owner === owner).length >= MAX_PER_OWNER) {
       throw new AppError(
         "rate_limited",
         `${MAX_PER_OWNER} secret uploads are already waiting for this credential; use them or let them expire`,
+      );
+    }
+    if (held.length >= MAX_PER_ORG) {
+      throw new AppError(
+        "rate_limited",
+        `${MAX_PER_ORG} secret uploads are already waiting for this org; use them or let them expire`,
       );
     }
     if (this.#slots.size >= MAX_PENDING) {
@@ -121,7 +130,7 @@ export class SecretUploads {
     }
     const id = randomBytes(32).toString("base64url");
     const expiresAt = this.#now() + TTL_MS;
-    this.#slots.set(id, { owner, expiresAt, values: null });
+    this.#slots.set(id, { owner, orgId: actor.orgId, expiresAt, values: null });
     return { id, url: this.#url(id), expiresAt };
   }
 
