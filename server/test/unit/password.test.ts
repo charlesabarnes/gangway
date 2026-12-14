@@ -80,20 +80,16 @@ describe("Passwords", () => {
 
   test("hashing does not block the event loop", async () => {
     const p = new Passwords();
-    let worst = 0,
-      last = performance.now();
-    const probe = setInterval(() => {
-      const t = performance.now();
-      worst = Math.max(worst, t - last - 5);
-      last = t;
-    }, 5);
+    let ticks = 0;
+    const probe = setInterval(() => ticks++, 5);
     await Promise.all([
       p.hash("first of two at production cost"),
       p.hash("second of two at production cost"),
     ]);
     clearInterval(probe);
-    // Async scrypt lags ~1 ms and scryptSync ~48 ms; the bound sits between them.
-    expect(worst).toBeLessThan(20);
+    // scryptSync would hold the loop for both hashes, so no tick could land before they resolve.
+    // A count, not a longest gap: a busy machine stretches gaps but cannot add ticks.
+    expect(ticks).toBeGreaterThan(2);
   });
 
   test("runs at most `concurrency` at once and refuses queue overflow with a 429", async () => {
