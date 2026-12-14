@@ -43,6 +43,15 @@ describe('ConnectAgent', () => {
     ).toEqual({ name: 'gangway', type: 'http', url: `${MCP}/` });
   });
 
+  it('the Claude app recipe gives the address to paste as a custom connector', async () => {
+    const r = await open();
+    (r.byTestId('agent-app') as HTMLButtonElement).click();
+    await r.settle();
+    const codes = Array.from(r.el.querySelectorAll('[data-testid="agent-code"]'));
+    expect(codes.map((e) => e.textContent)).toEqual([`${MCP}/`]);
+    expect(r.byTestId('agent-recipe')?.textContent).toContain('Add custom connector');
+  });
+
   it("the auto mode note names this server's MCP host and its previews", () => {
     const env: string[] = JSON.parse(autoModeSettings(`${MCP}/`)).autoMode.environment;
     expect(env[0]).toBe('$defaults');

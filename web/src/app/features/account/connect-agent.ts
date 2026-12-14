@@ -7,7 +7,7 @@ import { ClipboardService } from '../../ui/clipboard';
 
 export const PLUGIN_REPO = 'charlesabarnes/gangway';
 
-export type AgentClient = 'claude' | 'codex' | 'cursor' | 'vscode' | 'other';
+export type AgentClient = 'claude' | 'app' | 'codex' | 'cursor' | 'vscode' | 'other';
 type Step = { note: string; code?: string };
 type Recipe = { label: string; steps: Step[]; link?: { href: string; text: string } };
 
@@ -68,12 +68,32 @@ function claudeRecipe(url: string, previewDomains: readonly string[]): Recipe {
   };
 }
 
+function appRecipe(url: string): Recipe {
+  return {
+    label: 'Claude app',
+    steps: [
+      {
+        note: 'In Claude on the web or desktop, open Customize → Connectors, choose "+ Add", then "Add custom connector". Paste this address:',
+        code: url,
+      },
+      {
+        note: 'On a Team or Enterprise plan, an owner adds it first under Organization settings → Connectors.',
+      },
+      { note: 'Claude opens this site to sign in; approve it here.' },
+      {
+        note: 'Then ask Claude for a page, a deck or an app "on gangway". The link it gives back is the preview.',
+      },
+    ],
+  };
+}
+
 export function recipes(
   url: string,
   previewDomains: readonly string[] = [],
 ): Record<AgentClient, Recipe> {
   return {
     claude: claudeRecipe(url, previewDomains),
+    app: appRecipe(url),
     codex: {
       label: 'Codex',
       steps: [
@@ -136,7 +156,7 @@ export function recipes(
   };
 }
 
-const TABS: AgentClient[] = ['claude', 'codex', 'cursor', 'vscode', 'other'];
+const TABS: AgentClient[] = ['claude', 'app', 'codex', 'cursor', 'vscode', 'other'];
 
 @Component({
   selector: 'app-connect-agent',
