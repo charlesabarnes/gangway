@@ -82,6 +82,7 @@ describe("first-run setup over HTTP", () => {
       passwordReset: false,
       oidc: null,
       passwords: true,
+      signup: false,
     });
 
     const res = await t.app("/v1/auth/setup", {

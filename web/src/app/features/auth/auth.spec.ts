@@ -185,6 +185,84 @@ describe('Login', () => {
     expect(r.byTestId('sso-error')?.textContent).toContain('no account here');
   });
 
+  const EXAMPLE = { oidc: { label: 'Sign in with Example' } };
+
+  it('where people may sign up, it welcomes them and offers an account first', async () => {
+    const r = await open({ returnUrl: '/previews/01ABC' });
+    await session(r, { ...EXAMPLE, passwords: true, signup: true });
+    expect(r.el.querySelector('h1')?.textContent).toBe('Welcome to gangway');
+    expect(r.el.textContent).toContain('Sign in, or create an account. It takes a minute.');
+    const create = r.byTestId('create') as HTMLAnchorElement;
+    const sso = r.byTestId('sso') as HTMLAnchorElement;
+    expect(create.textContent?.trim()).toBe('Create account');
+    expect(create.getAttribute('href')).toBe(
+      '/v1/auth/oidc/start?next=%2Fpreviews%2F01ABC&prompt=create',
+    );
+    expect(sso.textContent?.trim()).toBe('Sign in');
+    expect(sso.getAttribute('href')).toBe('/v1/auth/oidc/start?next=%2Fpreviews%2F01ABC');
+    expect(create.compareDocumentPosition(sso) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(create.className).toContain('bg-primary');
+    expect(sso.className).toContain('border-ink');
+  });
+
+  it('where people may sign up, a refused sign-in does not point at an admin', async () => {
+    const r = await open({ sso: 'no-account' });
+    await session(r, { ...EXAMPLE, passwords: true, signup: true });
+    const said = r.byTestId('sso-error')?.textContent ?? '';
+    expect(said).toContain('An account could not be made');
+    expect(said).not.toContain('admin');
+  });
+
+  it('where people may sign up, the password form waits behind a closed disclosure', async () => {
+    const r = await open();
+    await session(r, { ...EXAMPLE, passwords: true, signup: true });
+    const details = r.byTestId('password-disclosure') as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(details.querySelector('summary')?.textContent?.trim()).toBe('Sign in with a password');
+    expect(r.el.querySelectorAll('form').length).toBe(1);
+    expect(details.querySelector('form')).not.toBeNull();
+    expect(r.el.textContent).not.toContain('or with a password');
+    type(r, 'email', 'ada@example.com');
+    type(r, 'password', 'a long enough passphrase');
+    await submit(r);
+    r.http.expectOne('/v1/auth/login').flush({ user: USER, permissions: [] });
+    await r.settle();
+  });
+
+  it('where people may sign up and passwords are off, there is no disclosure', async () => {
+    const r = await open();
+    await session(r, { ...EXAMPLE, passwords: false, signup: true });
+    expect(r.byTestId('create')).not.toBeNull();
+    expect(r.byTestId('sso')).not.toBeNull();
+    expect(r.byTestId('password-disclosure')).toBeNull();
+    expect(r.el.querySelector('form')).toBeNull();
+  });
+
+  it('with sign-up off the page is the one it always was', async () => {
+    for (const signup of [false, undefined]) {
+      const r = await open();
+      await session(r, { ...EXAMPLE, passwords: true, signup });
+      expect(r.el.querySelector('h1')?.textContent).toBe('Log in');
+      expect(r.el.textContent).toContain('Use the account your gangway admin gave you.');
+      expect(r.byTestId('create')).toBeNull();
+      expect(r.byTestId('sso')?.textContent?.trim()).toBe('Sign in with Example');
+      expect(r.byTestId('sso')?.className).toContain('border-ink');
+      expect(r.el.textContent).toContain('or with a password');
+      expect(r.el.querySelector('details')).toBeNull();
+      expect(r.el.querySelector('form')).not.toBeNull();
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('a sign-up flag without a provider changes nothing', async () => {
+    const r = await open();
+    await session(r, { oidc: null, passwords: true, signup: true });
+    expect(r.el.querySelector('h1')?.textContent).toBe('Log in');
+    expect(r.byTestId('create')).toBeNull();
+    expect(r.el.querySelector('details')).toBeNull();
+    expect(r.byTestId('password')).not.toBeNull();
+  });
+
   it('password managers can find the fields', async () => {
     const r = await open();
     expect(r.byTestId('email')!.getAttribute('autocomplete')).toBe('username');

@@ -85,6 +85,7 @@ test("first run announces an unlogged setup URL that makes the admin, once", asy
     passwordReset: false,
     oidc: null,
     passwords: true,
+    signup: false,
   });
 
   const made = await first.call("app", "/v1/auth/setup", {
@@ -134,6 +135,7 @@ test("first run announces an unlogged setup URL that makes the admin, once", asy
     passwordReset: false,
     oidc: null,
     passwords: true,
+    signup: false,
   });
   expect(
     (
@@ -182,4 +184,27 @@ test("with the UI off no setup link is printed and the env token is the way in",
     (await r.call("api", "/v1/previews", { headers: { authorization: `Bearer ${ADMIN_TOKEN}` } }))
       .status,
   ).toBe(200);
+}, 30_000);
+
+test("the session says signup only when the provider is the one that may sign up", async () => {
+  const oidc = {
+    GANGWAY_OIDC_ISSUER: "https://id.example.test",
+    GANGWAY_OIDC_CLIENT_ID: "gangway-client",
+    GANGWAY_OIDC_CLIENT_SECRET: "client-secret-value",
+    GANGWAY_SSO_SIGNUP: "true",
+  };
+  const flag = async (env: Record<string, string>) => {
+    const s = await start(tempDir(), env);
+    const info = (await (await s.call("app", "/v1/auth/session")).json()) as {
+      setupRequired: boolean;
+      signup: boolean;
+    };
+    await s.stop();
+    expect(info.setupRequired).toBe(true);
+    return info.signup;
+  };
+  expect(await flag({ ...oidc, GANGWAY_SSO_SIGNUP_ISSUER: "https://id.example.test" })).toBe(true);
+  expect(await flag(oidc)).toBe(false);
+  expect(await flag({ ...oidc, GANGWAY_SSO_SIGNUP_ISSUER: "https://other.example" })).toBe(false);
+  expect(await flag({ GANGWAY_SSO_SIGNUP: "true" })).toBe(false);
 }, 30_000);
