@@ -7,7 +7,7 @@ import { ClipboardService } from '../../ui/clipboard';
 
 export const PLUGIN_REPO = 'charlesabarnes/gangway';
 
-export type AgentClient = 'claude' | 'codex' | 'cursor' | 'vscode' | 'other';
+export type AgentClient = 'claude' | 'app' | 'codex' | 'cursor' | 'vscode' | 'other';
 type Step = { note: string; code?: string };
 type Recipe = { label: string; steps: Step[]; link?: { href: string; text: string } };
 
@@ -74,6 +74,19 @@ export function recipes(
 ): Record<AgentClient, Recipe> {
   return {
     claude: claudeRecipe(url, previewDomains),
+    app: {
+      label: 'Claude app',
+      steps: [
+        {
+          note: 'In Claude on the web, desktop or phone, open Settings → Connectors and choose "Add custom connector". Name it gangway and paste this address:',
+          code: url,
+        },
+        { note: 'Claude opens this site to sign in; approve it here.' },
+        {
+          note: 'Then ask Claude for a page, a deck or an app "on gangway". The link it gives back is the preview.',
+        },
+      ],
+    },
     codex: {
       label: 'Codex',
       steps: [
@@ -136,7 +149,7 @@ export function recipes(
   };
 }
 
-const TABS: AgentClient[] = ['claude', 'codex', 'cursor', 'vscode', 'other'];
+const TABS: AgentClient[] = ['claude', 'app', 'codex', 'cursor', 'vscode', 'other'];
 
 @Component({
   selector: 'app-connect-agent',
