@@ -1,4 +1,5 @@
 import { BlockList, isIP } from "node:net";
+import { networkInterfaces } from "node:os";
 import type { Hono } from "hono";
 import { HostRegisterSchema } from "@gangway/shared/hosts-api";
 import { HOME_ORG_ID } from "../../db/repos/orgs.ts";
@@ -37,13 +38,24 @@ function ownedBy(d: HostRouteDeps, orgId: string, rawHostId: string) {
   return host;
 }
 
-const LOCAL = new BlockList();
-LOCAL.addSubnet("127.0.0.0", 8);
-LOCAL.addSubnet("0.0.0.0", 8);
-LOCAL.addSubnet("169.254.0.0", 16);
-LOCAL.addAddress("::1", "ipv6");
-LOCAL.addAddress("::", "ipv6");
-LOCAL.addSubnet("fe80::", 10, "ipv6");
+const family = (address: string) => (isIP(address) === 6 ? "ipv6" : "ipv4");
+
+function refused(taken: readonly string[]): BlockList {
+  const list = new BlockList();
+  list.addSubnet("127.0.0.0", 8);
+  list.addSubnet("0.0.0.0", 8);
+  list.addSubnet("169.254.0.0", 16);
+  list.addAddress("::1", "ipv6");
+  list.addAddress("::", "ipv6");
+  list.addSubnet("fe80::", 10, "ipv6");
+  const own = Object.values(networkInterfaces()).flatMap((all) =>
+    (all ?? []).map((i) => i.address),
+  );
+  for (const address of [...own, ...taken].filter((x) => isIP(x) !== 0)) {
+    list.addAddress(address, family(address));
+  }
+  return list;
+}
 
 function sshAddress(dockerHost: string): string | null {
   try {
@@ -54,12 +66,12 @@ function sshAddress(dockerHost: string): string | null {
   }
 }
 
-function elsewhere(address: string, taken: ReadonlySet<string>): boolean {
+function elsewhere(address: string, list: BlockList): boolean {
   const v = isIP(address);
-  if (v === 6 && /^(::ffff:|64:ff9b:)/i.test(address)) {
+  if (v === 0 || (v === 6 && /^(::ffff:|64:ff9b:)/i.test(address))) {
     return false;
   }
-  return v !== 0 && !LOCAL.check(address, v === 6 ? "ipv6" : "ipv4") && !taken.has(address);
+  return !list.check(address, family(address));
 }
 
 function addressesOf(h: { dockerHost: string; upstream: { address: string } }): string[] {
@@ -74,7 +86,7 @@ function ownRequest(d: HostRouteDeps, body: unknown, orgId: string) {
   }
   const ssh = sshAddress(req.dockerHost);
   const others = d.hosts.list().filter((h) => h.orgId !== orgId);
-  const taken = new Set(others.flatMap(addressesOf));
+  const taken = refused(others.flatMap(addressesOf));
   if (ssh === null || !elsewhere(ssh, taken) || !elsewhere(req.upstream.address, taken)) {
     throw unprocessable(
       "an org's own host is another machine: dockerHost must be ssh:// to an IP address, and it and upstream.address must not be local to this server or used by a host that is not this org's",

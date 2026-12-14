@@ -1,3 +1,4 @@
+import { networkInterfaces } from "node:os";
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { join } from "node:path";
@@ -124,6 +125,13 @@ test("the org comes from the path and the host is reached over ssh only", async 
   expect(await at("10.0.0.5", "127.0.0.1")).toBe(422);
   expect(await at("10.0.0.5", "::ffff:127.0.0.1")).toBe(422);
   expect(await at("localhost", "10.0.0.5")).toBe(422);
+  const mine = Object.values(networkInterfaces())
+    .flatMap((all) => all ?? [])
+    .find((i) => i.family === "IPv4" && !i.internal);
+  if (mine) {
+    expect(await at("10.0.0.5", mine.address)).toBe(422);
+    expect(await at(mine.address, "10.0.0.5")).toBe(422);
+  }
   expect(await at("pool.example.com", "10.0.0.5")).toBe(422);
   expect(await at("10.0.0.5", "10.0.0.5", "socks5://10.0.0.7:1080")).toBe(422);
   expect(await put(pool({ orgId: acme }))).toBe(201);
@@ -139,6 +147,13 @@ test("an operator token cannot touch a shared host or a config host", async () =
   const base = `/v1/operator/orgs/${acme}/hosts`;
   const twin = pool({ name: "twin", dockerHost: "ssh://gangway@10.0.0.9" });
   expect(await statusOf(operator(`${base}/twin`, json("PUT", twin)))).toBe(422);
+  const six = { dockerHost: "ssh://gangway@[2001:db8::5]", upstream: { address: "2001:db8::5" } };
+  expect(await statusOf(home("/v1/hosts/six", json("PUT", pool({ name: "six", ...six }))))).toBe(
+    201,
+  );
+  const long = pool({ name: "long", upstream: { address: "2001:0db8:0:0:0:0:0:5" } });
+  expect(await statusOf(operator(`${base}/long`, json("PUT", long)))).toBe(422);
+  expect(await statusOf(home("/v1/hosts/six", { method: "DELETE" }))).toBe(204);
   const near = pool({ name: "near", upstream: { address: "10.0.0.9" } });
   expect(await statusOf(operator(`${base}/near`, json("PUT", near)))).toBe(422);
   for (const id of ["shared-1", "local"]) {
