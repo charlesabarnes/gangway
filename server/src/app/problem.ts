@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import { ZodError } from "zod";
 import { AppError, badRequest, type ErrorCode } from "../errors.ts";
 import type { Logger } from "../logger.ts";
+import { JSON_BODY_BYTES, readCapped } from "../util/body.ts";
 import type { AppEnv } from "./env.ts";
 
 const CODE_FOR_STATUS: Record<number, ErrorCode> = {
@@ -68,8 +69,17 @@ export function errorHandler(logger: Logger) {
   };
 }
 
-export function readJson(c: { req: { json(): Promise<unknown> } }): Promise<unknown> {
-  return c.req.json().catch(() => {
+export async function readJson(
+  c: { req: { raw: Request } },
+  max = JSON_BODY_BYTES,
+): Promise<unknown> {
+  const bytes = await readCapped(c.req.raw, max);
+  if (!bytes) {
+    throw new AppError("payload_too_large", `the request body is larger than ${max} bytes`);
+  }
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+  } catch {
     throw badRequest("the request body is not JSON");
-  });
+  }
 }

@@ -3,6 +3,7 @@ import type { SurfaceHandler } from "../net/dispatch.ts";
 import type { Forge } from "./forge.ts";
 import type { Outcome, PrPreviews } from "./pr-previews.ts";
 import { errorMessage } from "../errors.ts";
+import { readCapped } from "../util/body.ts";
 
 const MAX_WEBHOOK_BYTES = 2 * 1024 * 1024;
 const REMEMBERED_DELIVERIES = 2048;
@@ -48,12 +49,8 @@ export class Hooks {
       }
 
       const max = this.#d.maxBodyBytes ?? MAX_WEBHOOK_BYTES;
-      const declared = Number(req.headers.get("content-length") ?? "0");
-      if (declared > max) {
-        return json(413, { title: "payload too large", status: 413 });
-      }
-      const raw = new Uint8Array(await req.arrayBuffer());
-      if (raw.byteLength > max) {
+      const raw = await readCapped(req, max);
+      if (!raw) {
         return json(413, { title: "payload too large", status: 413 });
       }
 

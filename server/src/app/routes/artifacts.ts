@@ -44,6 +44,7 @@ import type { Settings } from "../../settings.ts";
 import type { AppEnv } from "../env.ts";
 import { FONT_PATH } from "../../net/page-chrome.ts";
 import { requirePermission } from "../middleware/auth.ts";
+import { LARGE_JSON_BODY_BYTES } from "../../util/body.ts";
 import { readJson } from "../problem.ts";
 
 export type ArtifactRouteDeps = {
@@ -205,7 +206,7 @@ function templateRoutes(api: Hono<AppEnv>, d: ArtifactRouteDeps): void {
   });
 
   api.post("/artifact-templates/render", requirePermission(...READ), async (c) => {
-    const input = TemplateInputSchema.parse(await readJson(c));
+    const input = TemplateInputSchema.parse(await readJson(c, LARGE_JSON_BODY_BYTES));
     try {
       return c.json({ files: library.render(input) });
     } catch (e) {
@@ -231,7 +232,7 @@ function templateRoutes(api: Hono<AppEnv>, d: ArtifactRouteDeps): void {
 
   api.post("/artifact-templates", requirePermission("artifacts.manage"), async (c) => {
     manage();
-    const req = TemplateCreateSchema.parse(await readJson(c));
+    const req = TemplateCreateSchema.parse(await readJson(c, LARGE_JSON_BODY_BYTES));
     if (library.isBuiltin(req.id) || library.custom(req.id)) {
       throw conflict(`template "${req.id}" already exists`, { id: req.id });
     }
@@ -258,7 +259,7 @@ function templateEditRoutes(api: Hono<AppEnv>, d: ArtifactRouteDeps): void {
     if (!before) {
       throw notFound(`no such template: ${id}`);
     }
-    const patch = TemplatePatchSchema.parse(await readJson(c));
+    const patch = TemplatePatchSchema.parse(await readJson(c, LARGE_JSON_BODY_BYTES));
     checkTemplate(d, before.kind, patch.files ?? before.files, patch.themeId ?? before.themeId);
     const t = d.templates.update(id, patch);
     if (!t) {
@@ -301,7 +302,7 @@ function deployRoute(api: Hono<AppEnv>, d: ArtifactRouteDeps): void {
     requirePermission("previews.deploy", "previews.deploy_static"),
     async (c) => {
       const { name, visibility, ttl, icon, iconColor, watermark, ...input } =
-        ArtifactDeploySchema.parse(await readJson(c));
+        ArtifactDeploySchema.parse(await readJson(c, LARGE_JSON_BODY_BYTES));
       let files: Record<string, string>;
       try {
         files = d.library.render(input);

@@ -20,6 +20,7 @@ import {
   checkTrigger,
   createProject,
 } from "../../projects/create.ts";
+import { LARGE_JSON_BODY_BYTES } from "../../util/body.ts";
 import { readJson } from "../problem.ts";
 import { isTarballRequest } from "./previews.ts";
 import type { PreviewUrl } from "../../previews/deploy-types.ts";
@@ -208,7 +209,7 @@ function projectSecretRoutes(api: Hono<AppEnv>, d: ProjectRouteDeps): void {
 
   api.patch("/projects/:ref/env", requirePermission("repos.secrets"), async (c) => {
     const project = findProject(d.projects, c.req.param("ref"));
-    const patch = EnvPatchSchema.parse(await readJson(c));
+    const patch = EnvPatchSchema.parse(await readJson(c, LARGE_JSON_BODY_BYTES));
     return c.json(changeSecrets(deps(), c.get("actor"), { kind: "project", project }, patch));
   });
 }

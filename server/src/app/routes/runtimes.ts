@@ -6,6 +6,7 @@ import { DETECTION, RUNTIMES } from "@gangway/shared/runtimes";
 import { ADDONS } from "@gangway/shared/addons";
 import type { AppEnv } from "../env.ts";
 import { requirePermission } from "../middleware/auth.ts";
+import { LARGE_JSON_BODY_BYTES } from "../../util/body.ts";
 import { readJson } from "../problem.ts";
 
 export function runtimeRoutes(api: Hono<AppEnv>): void {
@@ -36,7 +37,7 @@ export function runtimeRoutes(api: Hono<AppEnv>): void {
   api.get("/runtimes", requirePermission("previews.read"), (c) => c.json(body));
 
   api.post("/runtimes/plan", requirePermission("previews.read"), async (c) => {
-    const req = PlanRequestSchema.parse(await readJson(c));
+    const req = PlanRequestSchema.parse(await readJson(c, LARGE_JSON_BODY_BYTES));
     return c.json(
       planApp({ paths: req.paths, files: req.files, runtime: req.runtime, addons: req.addons }),
     );

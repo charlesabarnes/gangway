@@ -14,6 +14,7 @@ import {
 import { must } from "@gangway/shared/must";
 import { DEFAULT_ICON_COLOR } from "@gangway/shared/preview-icon";
 import { badRequest, forbidden, notFound, unprocessable } from "../../errors.ts";
+import { LARGE_JSON_BODY_BYTES } from "../../util/body.ts";
 import { readJson } from "../problem.ts";
 import type { PreviewContext } from "../../previews/context.ts";
 import { urlsFor } from "../../previews/deploy-names.ts";
@@ -119,7 +120,7 @@ function tarballRequest(c: Context<AppEnv>): Omit<DeployInput, "actor"> {
 }
 
 async function jsonRequest(c: Context<AppEnv>): Promise<Omit<DeployInput, "actor">> {
-  const body = await readJson(c);
+  const body = await readJson(c, LARGE_JSON_BODY_BYTES);
   const { project, ...parsed } = DeployRequestSchema.parse(body);
   return { ...parsed, ...(project ? { projectId: project } : {}) };
 }
@@ -274,7 +275,7 @@ function sourceRoutes(api: Hono<AppEnv>, { ctx, wire, find }: Previews): void {
     "/previews/:id/source",
     requirePermission("previews.update_own", "previews.update"),
     async (c) => {
-      const body = await readJson(c);
+      const body = await readJson(c, LARGE_JSON_BODY_BYTES);
       const { files, runtime, addons, network } = SourceEditSchema.parse(body);
       return rebuild(c, { kind: "edit", files }, { runtime, addons, network });
     },

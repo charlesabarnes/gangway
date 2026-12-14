@@ -1,5 +1,6 @@
 import LOGO from "../../../web/public/logo.svg" with { type: "text" };
 import LOGO_LIGHT from "../../../web/public/logo-light.svg" with { type: "text" };
+import { readCapped } from "../util/body.ts";
 import { FAVICON_LINK, fontFaces, fontSrc, ownPage } from "./page-chrome.ts";
 
 export const PASSWORD_PATH = "/__gangway/password";
@@ -10,29 +11,8 @@ export function redirect(location: string): Response {
 }
 
 export async function readForm(req: Request): Promise<URLSearchParams | null> {
-  const declared = Number(req.headers.get("content-length") ?? "0");
-  if (declared > MAX_FORM_BYTES) {
-    return null;
-  }
-  if (!req.body) {
-    return new URLSearchParams();
-  }
-  const reader = (req.body as ReadableStream<Uint8Array>).getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
-    }
-    size += value.byteLength;
-    if (size > MAX_FORM_BYTES) {
-      await reader.cancel().catch(() => {});
-      return null;
-    }
-    chunks.push(value);
-  }
-  return new URLSearchParams(Buffer.concat(chunks).toString("utf8"));
+  const bytes = await readCapped(req, MAX_FORM_BYTES);
+  return bytes ? new URLSearchParams(Buffer.from(bytes).toString("utf8")) : null;
 }
 
 // The "Chart" look of the web UI's login card. The CSP allows no images, so the mark is inlined from
