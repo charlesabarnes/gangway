@@ -3,7 +3,7 @@ import { ALL_PERMISSIONS } from "@gangway/shared/permissions";
 import { Bootstrap } from "../../src/auth/bootstrap.ts";
 import { Logger } from "../../src/logger.ts";
 import { META, PASSWORD, setupAccounts as setup } from "../helpers/accounts.ts";
-import { HOME_ORG_ID } from "../../src/db/repos/orgs.ts";
+import { HOME_ORG_ID, OrgsRepo } from "../../src/db/repos/orgs.ts";
 
 const MIN = 60_000,
   DAY = 86_400_000;
@@ -209,6 +209,23 @@ describe("administering users", () => {
         roleId: "viewer",
       }),
     ).rejects.toMatchObject({ status: 409 });
+  });
+
+  test("create with sso adds a signed-up person from another org to the home org", async () => {
+    const s = await withAdmin();
+    new OrgsRepo(s.db, s.now).create({ id: "org-b", slug: "bee", name: "Bee" });
+    const own = { hash: "h", salt: "s", roleId: "admin", orgId: "org-b" };
+    const bee = s.users.create({ id: "u-bee", email: "bee@example.com", ssoOnly: true, ...own });
+    const add = (email: string, sso?: true) =>
+      s.accounts.createUser(s.actor, { email, roleId: "viewer", ...(sso ? { sso } : {}) });
+    await expect(add(bee.email)).rejects.toMatchObject({ status: 409 });
+    expect((await add(bee.email, true)).id).toBe("u-bee");
+    expect(s.users.roleIn(HOME_ORG_ID, "u-bee")).toBe("viewer");
+    expect(s.users.roleIn("org-b", "u-bee")).toBe("admin");
+    expect(s.users.list().map((u) => u.id)).toContain("u-bee");
+    await expect(add(bee.email, true)).rejects.toMatchObject({ status: 409 });
+    s.users.create({ id: "u-pw", email: "pw@example.com", ...own });
+    await expect(add("pw@example.com", true)).rejects.toMatchObject({ status: 409 });
   });
 
   test("the last enabled admin cannot be demoted or disabled, even by themselves", async () => {

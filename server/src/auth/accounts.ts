@@ -255,6 +255,11 @@ export class Accounts {
    * Without a password the account is invited: nobody can log in until its link is used. With
    * `sso`, it signs in only through the identity provider and is not waiting on anything.
    */
+  #outsideHome(userId: string): boolean {
+    const { users } = this.#d;
+    return users.isSsoOnly(userId) && !users.memberships(userId).some((m) => m.org.home);
+  }
+
   async createUser(
     actor: Actor,
     input: { email: string; password?: string | undefined; roleId: string; sso?: boolean },
@@ -269,7 +274,11 @@ export class Accounts {
     const credentials = await passwords.hash(input.password ?? randomBytes(32).toString("base64"));
     const user = db.transaction(() => {
       this.#mayManage(actor, input.roleId);
-      if (users.getByEmail(input.email)) {
+      const held = users.getByEmail(input.email);
+      if (held && input.sso === true && this.#outsideHome(held.id)) {
+        return users.joinHome(held.id, input.roleId);
+      }
+      if (held) {
         throw conflict("an account with that email already exists");
       }
       return users.create({

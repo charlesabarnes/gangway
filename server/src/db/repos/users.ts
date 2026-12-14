@@ -246,6 +246,18 @@ export class UsersRepo {
     ).n;
   }
 
+  joinHome(id: string, roleId: string): User {
+    this.#db.transaction(() => {
+      this.#db.run("UPDATE users SET role_id = $r WHERE id = $id", { id, r: roleId });
+      this.#db.run(
+        `INSERT INTO memberships (org_id, user_id, role_id, created_at)
+         VALUES ((SELECT id FROM orgs WHERE home = 1), $id, $r, $now)`,
+        { id, r: roleId, now: this.#now() },
+      );
+    });
+    return must(this.get(id), "the user just added");
+  }
+
   update(id: string, patch: { roleId?: string; disabled?: boolean }): User | undefined {
     const roleId = patch.roleId;
     if (roleId !== undefined) {
