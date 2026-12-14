@@ -57,10 +57,11 @@ function refused(taken: readonly string[]): BlockList {
   return list;
 }
 
-function sshAddress(dockerHost: string): string | null {
+function dockerAddress(dockerHost: string, only?: string): string | null {
   try {
     const u = new URL(dockerHost);
-    return u.protocol === "ssh:" ? u.hostname.replace(/^\[|\]$/g, "") : null;
+    const fits = only === undefined || u.protocol === only;
+    return fits && u.hostname !== "" ? u.hostname.replace(/^\[|\]$/g, "") : null;
   } catch {
     return null;
   }
@@ -75,8 +76,8 @@ function elsewhere(address: string, list: BlockList): boolean {
 }
 
 function addressesOf(h: { dockerHost: string; upstream: { address: string } }): string[] {
-  const ssh = sshAddress(h.dockerHost);
-  return ssh === null ? [h.upstream.address] : [ssh, h.upstream.address];
+  const docker = dockerAddress(h.dockerHost);
+  return docker === null ? [h.upstream.address] : [docker, h.upstream.address];
 }
 
 function ownRequest(d: HostRouteDeps, body: unknown, orgId: string) {
@@ -84,7 +85,7 @@ function ownRequest(d: HostRouteDeps, body: unknown, orgId: string) {
   if (req.orgId !== null && req.orgId !== orgId) {
     throw unprocessable("the org comes from the path; leave orgId out", { orgId: req.orgId });
   }
-  const ssh = sshAddress(req.dockerHost);
+  const ssh = dockerAddress(req.dockerHost, "ssh:");
   const others = d.hosts.list().filter((h) => h.orgId !== orgId);
   const taken = refused(others.flatMap(addressesOf));
   if (ssh === null || !elsewhere(ssh, taken) || !elsewhere(req.upstream.address, taken)) {

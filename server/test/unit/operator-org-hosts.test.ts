@@ -154,6 +154,17 @@ test("an operator token cannot touch a shared host or a config host", async () =
   const long = pool({ name: "long", upstream: { address: "2001:0db8:0:0:0:0:0:5" } });
   expect(await statusOf(operator(`${base}/long`, json("PUT", long)))).toBe(422);
   expect(await statusOf(home("/v1/hosts/six", { method: "DELETE" }))).toBe(204);
+  const tcp = { dockerHost: "tcp://10.0.0.20:2375", upstream: { address: "10.0.0.21" } };
+  expect(await statusOf(home("/v1/hosts/tcp", json("PUT", pool({ name: "tcp", ...tcp }))))).toBe(
+    201,
+  );
+  for (const address of ["10.0.0.20", "10.0.0.21"]) {
+    const up = pool({ name: "up", upstream: { address } });
+    expect(await statusOf(operator(`${base}/up`, json("PUT", up)))).toBe(422);
+    const via = pool({ name: "via", dockerHost: `ssh://gangway@${address}` });
+    expect(await statusOf(operator(`${base}/via`, json("PUT", via)))).toBe(422);
+  }
+  expect(await statusOf(home("/v1/hosts/tcp", { method: "DELETE" }))).toBe(204);
   const near = pool({ name: "near", upstream: { address: "10.0.0.9" } });
   expect(await statusOf(operator(`${base}/near`, json("PUT", near)))).toBe(422);
   for (const id of ["shared-1", "local"]) {
