@@ -60,8 +60,12 @@ export function eraseUserRows(db: Db, user: { id: string; email: string }): void
                         coalesce(old_json, '') || coalesce(new_json, '')), lower($needle)) > 0`,
     { needle },
   ) as Mention[];
-  const email = new RegExp(`(?<![\\w.%+-])${literal(needle)}(?!\\.?[\\w-])`, "gi");
+  const email = new RegExp(`(?<![\\w.%+-])${literal(user.email)}(?!\\.?[\\w-])`, "gi");
   const scrub = (v: string | null) => v?.replaceAll(email, user.id) ?? null;
+  const scrubJson = (v: string | null) =>
+    v === null
+      ? null
+      : JSON.stringify(JSON.parse(v, (_k, x: unknown) => (typeof x === "string" ? scrub(x) : x)));
   for (const r of rows) {
     db.run(
       `UPDATE audit SET target = $target, actor_name = $name, old_json = $old, new_json = $new
@@ -70,8 +74,8 @@ export function eraseUserRows(db: Db, user: { id: string; email: string }): void
         seq: r.seq,
         target: scrub(r.target),
         name: scrub(r.actor_name),
-        old: scrub(r.old_json),
-        new: scrub(r.new_json),
+        old: scrubJson(r.old_json),
+        new: scrubJson(r.new_json),
       },
     );
   }

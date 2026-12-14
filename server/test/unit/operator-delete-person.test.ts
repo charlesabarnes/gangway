@@ -200,8 +200,13 @@ test("their sessions, identities and tokens go; no audit row keeps the email", a
   const solo = await s.org("solo", "u-bea");
   s.sql((db) => {
     db.query(
-      "INSERT INTO audit (actor_type, action, target, new_json, created_at) VALUES ('system', 'auth.login.failed', ?, ?, 1), ('system', 'user.created', 'u-bee', ?, 1)",
-    ).run(BEA.toUpperCase(), JSON.stringify({ email: BEA }), JSON.stringify({ email: `x${BEA}` }));
+      "INSERT INTO audit (actor_type, action, target, new_json, created_at) VALUES ('system', 'auth.login.failed', ?, ?, 1), ('system', 'user.created', 'u-bee', ?, 1), ('system', 'org.suspended', 'o', ?, 1)",
+    ).run(
+      BEA.toUpperCase(),
+      JSON.stringify({ email: BEA }),
+      JSON.stringify({ email: `x${BEA}` }),
+      JSON.stringify({ reason: `Contact:\n${BEA}` }),
+    );
     db.query(
       "INSERT INTO org_invites (id, org_id, email, role_id, token_hash, invited_by, created_at, expires_at) VALUES ('i2', '00000000000000000000000000', ?, 'viewer', 'h2', 'x', 1, 9e15)",
     ).run(BEA);
