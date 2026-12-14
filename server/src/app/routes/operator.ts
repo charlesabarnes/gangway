@@ -27,10 +27,13 @@ import {
 import type { AppEnv } from "../env.ts";
 import { readJson } from "../problem.ts";
 import { requirePermission } from "../middleware/auth.ts";
+import type { HostRouteDeps } from "./hosts.ts";
+import { operatorHostRoutes } from "./operator-hosts.ts";
 
 export type OperatorDeps = OrgDeps &
   Omit<SuspendDeps, "orgs" | "audit"> &
-  Omit<DeletePersonDeps, "permissions"> & {
+  Omit<DeletePersonDeps, "permissions"> &
+  Pick<HostRouteDeps, "hosts" | "previews"> & {
     users: UsersRepo;
     identities: UserIdentitiesRepo;
     usage: (orgId: string) => OrgUsage;
@@ -74,6 +77,7 @@ function personRoutes(api: Hono<AppEnv>, d: OperatorDeps): void {
 export function operatorRoutes(api: Hono<AppEnv>, d: OperatorDeps): void {
   orgAndPreviewRoutes(api, d);
   personRoutes(api, d);
+  operatorHostRoutes(api, d);
 }
 
 function orgAndPreviewRoutes(api: Hono<AppEnv>, d: OperatorDeps): void {
