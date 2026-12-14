@@ -12,7 +12,7 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
       error: (e: unknown) => {
         if (!(e instanceof HttpErrorResponse) || e.status !== 401) return;
         if (!req.url.startsWith('/v1/') || req.url.startsWith('/v1/auth/')) return;
-        auth.clear();
+        auth.expire();
         const at = router.url;
         if (at.startsWith('/login')) return;
         void router.navigate(['/login'], {

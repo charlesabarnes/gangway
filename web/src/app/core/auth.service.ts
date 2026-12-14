@@ -130,6 +130,11 @@ export class AuthService {
     this.#set({ authenticated: false, setupRequired: false });
   }
 
+  expire(): void {
+    this.clear();
+    this.#info.set(null);
+  }
+
   #signedIn(r: LoginResponse): void {
     this.#set({
       authenticated: true,

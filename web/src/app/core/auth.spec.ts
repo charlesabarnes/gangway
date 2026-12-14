@@ -278,6 +278,9 @@ describe('apiInterceptor', () => {
       .flush({ title: 'unauthorized' }, { status: 401, statusText: 'x' });
     await new Promise((r) => setTimeout(r));
     expect(t.auth.authenticated()).toBe(false);
+    // The login page asks again what it may offer: the old session did not say.
+    t.http.expectOne('/v1/auth/session').flush({ authenticated: false, setupRequired: false });
+    await new Promise((r) => setTimeout(r));
     expect(t.router.url).toBe('/login?returnUrl=%2Fpreviews%2F01ABC');
   });
 
