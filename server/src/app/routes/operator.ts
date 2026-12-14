@@ -13,6 +13,7 @@ import type { UserIdentitiesRepo } from "../../db/repos/user-identities.ts";
 import type { UsersRepo } from "../../db/repos/users.ts";
 import { badRequest, notFound, unprocessable } from "../../errors.ts";
 import type { PreviewContext } from "../../previews/context.ts";
+import { deletePerson, type DeletePersonDeps } from "../../tenancy/delete-person.ts";
 import { holdToLimits } from "../../tenancy/hold.ts";
 import { changedAcrossOrgs } from "../../tenancy/operator-previews.ts";
 import { createOrg, type OrgDeps } from "../../tenancy/orgs.ts";
@@ -28,7 +29,8 @@ import { readJson } from "../problem.ts";
 import { requirePermission } from "../middleware/auth.ts";
 
 export type OperatorDeps = OrgDeps &
-  Omit<SuspendDeps, "orgs" | "audit"> & {
+  Omit<SuspendDeps, "orgs" | "audit"> &
+  Omit<DeletePersonDeps, "permissions"> & {
     users: UsersRepo;
     identities: UserIdentitiesRepo;
     usage: (orgId: string) => OrgUsage;
@@ -62,7 +64,19 @@ function served<T extends { limits: { previewDomain?: string | undefined } }>(
   return req;
 }
 
+function personRoutes(api: Hono<AppEnv>, d: OperatorDeps): void {
+  // What billing calls when someone closes their account; a second call finds nobody.
+  api.delete("/operator/users/:id", requirePermission("instance.orgs"), async (c) =>
+    c.json(await deletePerson(d, c.get("actor"), c.req.param("id"))),
+  );
+}
+
 export function operatorRoutes(api: Hono<AppEnv>, d: OperatorDeps): void {
+  orgAndPreviewRoutes(api, d);
+  personRoutes(api, d);
+}
+
+function orgAndPreviewRoutes(api: Hono<AppEnv>, d: OperatorDeps): void {
   // With changedSince, only the orgs whose people or state changed after it: what seat billing reads.
   api.get("/operator/orgs", requirePermission("instance.orgs"), (c) =>
     c.json({ orgs: d.orgs.seats(sinceOf(c.req.query("changedSince"))) }),

@@ -121,6 +121,9 @@ export function v1Routes(api: Hono<AppEnv>, d: ApiRouteDeps): void {
     permissions: identity.roles,
     identities: repos.userIdentities,
     usage: (orgId) => usageOf(orgDeps, orgId),
+    revokeGrants: (userId) => {
+      identity.oauth.revokeAllFor(userId);
+    },
     audit,
     ctx,
   });

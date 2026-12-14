@@ -36,6 +36,7 @@ export type AuditAction =
   | "auth.invite.accepted"
   | "user.created"
   | "user.updated"
+  | "user.deleted"
   | "user.link.sent"
   | "role.permissions.changed"
   | "settings.changed"

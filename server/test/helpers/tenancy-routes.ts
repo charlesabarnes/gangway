@@ -164,6 +164,7 @@ export const ROUTES: Record<string, Rule> = {
   "GET /v1/operator/orgs/:id/members": { kind: "operator" },
   "PUT /v1/operator/orgs/:id/limits": { kind: "operator" },
   "GET /v1/operator/memberships": { kind: "operator" },
+  "DELETE /v1/operator/users/:id": { kind: "operator" },
   "POST /v1/operator/orgs/:id/suspend": { kind: "operator" },
   "POST /v1/operator/orgs/:id/resume": { kind: "operator" },
   "GET /v1/operator/previews": { kind: "operator", acrossOrgs: true },
