@@ -52,7 +52,7 @@ function resolveHost(
   let wantedHost = input.hostId ?? template.hostId ?? undefined;
   // A template's host is a preference: one this deploy cannot use falls back to the scheduler.
   const pinned = allHosts.find((h) => h.id === template.hostId);
-  const takes = pinned && usableBy(pinned, input.actor.orgId) && !pinned.draining;
+  const takes = pinned && usableBy(pinned, input.actor.orgId, allHosts) && !pinned.draining;
   if (input.hostId === undefined && template.hostId !== null && !takes) {
     ctx.logger.warn(
       "template names a host this deploy cannot use; letting the scheduler place the preview",
