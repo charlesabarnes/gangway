@@ -6,6 +6,7 @@ import type { OrgOverview } from '../../core/org.types';
 import { QueryCache } from '../../core/query';
 import { ErrorAlert } from '../../ui/error-alert';
 import { Skeleton } from '../../ui/skeleton';
+import { OrgBilling } from './org-billing';
 import { OrgPeople } from './org-people';
 
 type Meter = { label: string; used: string; max: string | null; ratio: number | null; id: string };
@@ -43,14 +44,14 @@ const meter = (
 /** The current org as its own people see it: the plan, what it allows next to what is in use, and who is in it. */
 @Component({
   selector: 'app-org-page',
-  imports: [ErrorAlert, OrgPeople, Skeleton],
+  imports: [ErrorAlert, OrgBilling, OrgPeople, Skeleton],
   template: `
     <section class="gw-page">
       <div class="gw-title-rule flex flex-wrap items-end justify-between gap-4">
         <h1 class="gw-h1" data-testid="org-name">
           {{ overview.data()?.org?.name ?? 'Organisation' }}
         </h1>
-        @if (overview.data()?.billingUrl; as url) {
+        @if (linkOut(); as url) {
           <a
             class="text-sm font-medium underline decoration-flag decoration-2 underline-offset-4 hover:decoration-ink"
             [href]="url"
@@ -67,7 +68,7 @@ const meter = (
       } @else if (overview.data(); as o) {
         <div class="gw-neatline flex flex-col gap-5 p-6" data-testid="usage">
           <div class="flex flex-wrap items-baseline gap-3">
-            <h2 class="gw-h2">Plan</h2>
+            <h2 class="gw-h2" data-testid="usage-heading">{{ o.billing ? 'Usage' : 'Plan' }}</h2>
             <span class="gw-tag" data-testid="plan-label">{{ o.planLabel ?? 'No plan' }}</span>
             @if (o.org.state === 'suspended') {
               <span class="gw-tag border-danger text-danger" data-testid="suspended"
@@ -106,6 +107,9 @@ const meter = (
             <p class="text-[13px] text-muted">No limits are set for this organisation.</p>
           }
         </div>
+        @if (o.billing) {
+          <app-org-billing (changed)="overview.refresh()" />
+        }
       } @else {
         <app-skeleton kind="rows" [count]="2" />
       }
@@ -122,6 +126,10 @@ export class OrgPage {
   protected readonly overview = this.#queries.query('org', () =>
     firstValueFrom(this.#http.get<OrgOverview>('/v1/org')),
   );
+  protected readonly linkOut = computed(() => {
+    const o = this.overview.data();
+    return o && !o.billing ? o.billingUrl : null;
+  });
   // The home org's people are managed under Admin, so nothing here changes them.
   protected readonly manage = computed(
     () => this.#auth.can('org.members') && this.overview.data()?.org.home === false,

@@ -83,6 +83,7 @@ const ConfigSchema = z.object({
   hosts: z.array(HostConfigSchema).default([HostConfigSchema.parse({})]),
 
   adminToken: z.string().optional(),
+  billingToken: z.string().optional(),
 
   // Spawned for a preview's public share link; the image carries it, elsewhere it is on PATH.
   cloudflaredPath: z.string().min(1).default("cloudflared"),
@@ -124,6 +125,7 @@ const ENV_MAP = {
   GANGWAY_TLS_CERT_PATH: "tlsCertPath",
   GANGWAY_TLS_KEY_PATH: "tlsKeyPath",
   GANGWAY_ADMIN_TOKEN: "adminToken",
+  GANGWAY_BILLING_TOKEN: "billingToken",
   GANGWAY_LOG_LEVEL: "logLevel",
   GANGWAY_VERSION: "version",
   GANGWAY_CLOUDFLARED: "cloudflaredPath",
@@ -149,6 +151,7 @@ const SETTING_ENV_MAP = {
   GANGWAY_SSO_SIGNUP_ISSUER: "auth.sso.signupIssuer",
   GANGWAY_SSO_SIGNUP_LIMITS: "auth.sso.signupLimits",
   GANGWAY_BILLING_URL: "instance.billingUrl",
+  GANGWAY_BILLING_API: "instance.billingApi",
   GANGWAY_PREVIEW_MEMORY: "previews.limits.memory",
   GANGWAY_PREVIEW_CPUS: "previews.limits.cpus",
   GANGWAY_PREVIEW_PIDS: "previews.limits.pids",

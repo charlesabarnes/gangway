@@ -3,6 +3,7 @@ import { servedByGangway, type Preview, type PreviewState } from "@gangway/share
 import type { OrgOverview, OrgUsage } from "@gangway/shared/orgs-api";
 import type { OrgsRepo } from "../../db/repos/orgs.ts";
 import type { UsersRepo } from "../../db/repos/users.ts";
+import { can } from "../../auth/actor.ts";
 import { notFound } from "../../errors.ts";
 import { withOrg } from "../../tenancy/scope.ts";
 import type { AppEnv } from "../env.ts";
@@ -15,6 +16,7 @@ export type OrgRouteDeps = {
   bytesUsed: (orgId: string) => number;
   buildMsUsed: (orgId: string) => number;
   billingUrl: () => string;
+  billingOn: () => boolean;
 };
 
 const LIVE: PreviewState[] = ["building", "starting", "awake", "asleep"];
@@ -37,7 +39,8 @@ export function usageOf(d: OrgRouteDeps, orgId: string): OrgUsage {
 /** The credential's own org, never one named in the URL: no id to guess. */
 export function orgRoutes(api: Hono<AppEnv>, d: OrgRouteDeps): void {
   api.get("/org", requirePermission("org.read"), (c) => {
-    const { orgId } = c.get("actor");
+    const actor = c.get("actor");
+    const { orgId } = actor;
     const org = d.orgs.get(orgId);
     if (!org) {
       throw notFound("no such org");
@@ -49,6 +52,7 @@ export function orgRoutes(api: Hono<AppEnv>, d: OrgRouteDeps): void {
       limits: limits?.limits ?? null,
       usage: usageOf(d, orgId),
       billingUrl: d.billingUrl() || null,
+      billing: d.billingOn() && can(actor, "org.billing"),
     };
     return c.json(body);
   });

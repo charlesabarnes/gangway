@@ -179,6 +179,11 @@ export const PERMISSIONS = [
     feature: "orgs",
     description: "Invite people to your own org, remove them and change their roles there",
   },
+  {
+    id: "org.billing",
+    feature: "orgs",
+    description: "See your own org's plan and what it costs, change it and cancel it",
+  },
 ] as const satisfies readonly { id: string; feature: string; description: string }[];
 
 export type Permission = (typeof PERMISSIONS)[number]["id"];

@@ -96,6 +96,8 @@ export const ROUTES: Record<string, Rule> = {
   }),
   "PATCH /v1/org/members/:userId": victim({ roleId: "viewer" }),
   "DELETE /v1/org/members/:userId": victim(),
+  "GET /v1/org/billing": list(),
+  "POST /v1/org/billing/plan": own("the plan asked about is always the caller's own org's", {}),
   "PUT /v1/session/org": own(
     "a session moves only to an org its person belongs to",
     (v) => ({ orgId: v.id }),

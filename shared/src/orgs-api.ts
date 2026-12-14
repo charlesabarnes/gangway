@@ -110,7 +110,29 @@ export type OrgOverview = {
   limits: OrgLimits | null;
   usage: OrgUsage;
   billingUrl: string | null;
+  billing: boolean;
 };
+
+export const BillingOverviewSchema = z.object({
+  plan: z.object({ id: z.string(), name: z.string(), paid: z.boolean() }),
+  status: z.enum(["active", "past_due"]).nullable(),
+  seats: z.number().nullable(),
+  usage: z.array(z.string()),
+  plans: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      price: z.string(),
+      includes: z.array(z.string()),
+      current: z.boolean(),
+    }),
+  ),
+});
+export type BillingOverview = z.infer<typeof BillingOverviewSchema>;
+
+export const BillingPlanSchema = z.strictObject({ plan: z.string().min(1).max(128).optional() });
+export const BillingRedirectSchema = z.object({ url: z.url({ protocol: /^https$/ }) });
+export type BillingRedirect = z.infer<typeof BillingRedirectSchema>;
 
 export type OrgUsage = {
   sites: number;

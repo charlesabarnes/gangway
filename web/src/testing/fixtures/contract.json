@@ -232,7 +232,8 @@
     "jobs.claim",
     "instance.orgs",
     "org.read",
-    "org.members"
+    "org.members",
+    "org.billing"
   ],
   "scopePermissions": {
     "read": ["previews.read", "logs.read", "events.read", "hosts.read"],
@@ -308,7 +309,8 @@
       "jobs.claim",
       "instance.orgs",
       "org.read",
-      "org.members"
+      "org.members",
+      "org.billing"
     ]
   },
   "githubStatus": {
