@@ -68,28 +68,32 @@ function claudeRecipe(url: string, previewDomains: readonly string[]): Recipe {
   };
 }
 
+function appRecipe(url: string): Recipe {
+  return {
+    label: 'Claude app',
+    steps: [
+      {
+        note: 'In Claude on the web or desktop, open Customize → Connectors, choose "+ Add", then "Add custom connector". Paste this address:',
+        code: url,
+      },
+      {
+        note: 'On a Team or Enterprise plan, an owner adds it first under Organization settings → Connectors.',
+      },
+      { note: 'Claude opens this site to sign in; approve it here.' },
+      {
+        note: 'Then ask Claude for a page, a deck or an app "on gangway". The link it gives back is the preview.',
+      },
+    ],
+  };
+}
+
 export function recipes(
   url: string,
   previewDomains: readonly string[] = [],
 ): Record<AgentClient, Recipe> {
   return {
     claude: claudeRecipe(url, previewDomains),
-    app: {
-      label: 'Claude app',
-      steps: [
-        {
-          note: 'In Claude on the web or desktop, open Customize → Connectors, choose "+ Add", then "Add custom connector". Paste this address:',
-          code: url,
-        },
-        {
-          note: 'On a Team or Enterprise plan, an owner adds it first under Organization settings → Connectors.',
-        },
-        { note: 'Claude opens this site to sign in; approve it here.' },
-        {
-          note: 'Then ask Claude for a page, a deck or an app "on gangway". The link it gives back is the preview.',
-        },
-      ],
-    },
+    app: appRecipe(url),
     codex: {
       label: 'Codex',
       steps: [
