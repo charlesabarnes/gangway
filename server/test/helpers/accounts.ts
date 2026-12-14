@@ -39,6 +39,17 @@ export function setupAccounts(o: { signup?: SignupPolicy | null } = {}) {
   const limiter = new LoginLimiter({}, now);
   const userLinks = new UserLinksRepo(db, now);
   const identities = new UserIdentitiesRepo(db, now);
+  const signup = new Signup({
+    policy: () => o.signup ?? null,
+    orgs: new OrgsRepo(db, now),
+    roles: rolesRepo,
+    templates: new TemplatesRepo(db, now),
+    users,
+    identities,
+    permissions: roles,
+    audit,
+    now,
+  });
   const accounts = new Accounts({
     db,
     users,
@@ -53,17 +64,7 @@ export function setupAccounts(o: { signup?: SignupPolicy | null } = {}) {
     onCredentialsRevoked: (id) => userLinks.deleteForUser(id),
     onLinksStale: (id) => userLinks.deleteForUser(id),
     permissionsOf: (roleId) => roles.for(roleId),
-    signup: new Signup({
-      policy: () => o.signup ?? null,
-      orgs: new OrgsRepo(db, now),
-      roles: rolesRepo,
-      templates: new TemplatesRepo(db, now),
-      users,
-      identities,
-      permissions: roles,
-      audit,
-      now,
-    }),
+    signup,
   });
   const actions = () =>
     auditRepo
@@ -87,6 +88,7 @@ export function setupAccounts(o: { signup?: SignupPolicy | null } = {}) {
     userLinks,
     identities,
     accounts,
+    signup,
     actions,
     tokensRepo: new TokensRepo(db, now),
     /** The first admin, made the way production makes it. */

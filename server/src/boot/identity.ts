@@ -7,7 +7,7 @@ import { LoginLimiter } from "../auth/limiter.ts";
 import { Passwords } from "../auth/password.ts";
 import { RolePermissions } from "../auth/roles.ts";
 import { Sessions } from "../auth/sessions.ts";
-import { Sso } from "../auth/sso.ts";
+import { Sso, type SsoConfig } from "../auth/sso.ts";
 import { Tokens } from "../auth/tokens.ts";
 import { Mailer } from "../mail/mailer.ts";
 import { OrgInvites } from "../tenancy/invites.ts";
@@ -34,6 +34,7 @@ export type Identity = {
   sso: Sso;
   /** False only while an identity provider is set up and password sign-in is turned off. */
   passwords: () => boolean;
+  signup: Signup;
 };
 
 export function createIdentity({ db, repos, audit, origin, settings, logger }: Core): Identity {
@@ -55,6 +56,7 @@ export function createIdentity({ db, repos, audit, origin, settings, logger }: C
     oauth.revokeAllFor(userId);
     repos.userLinks.deleteForUser(userId);
   };
+  const signup = signupFor({ repos, audit, settings }, roles);
   const accounts = new Accounts({
     db,
     users: repos.users,
@@ -69,7 +71,7 @@ export function createIdentity({ db, repos, audit, origin, settings, logger }: C
       repos.userLinks.deleteForUser(userId);
     },
     permissionsOf: (roleId) => roles.for(roleId),
-    signup: signupFor({ repos, audit, settings }, roles),
+    signup,
   });
   const mailer = new Mailer({
     url: () => settings.get(SETTINGS.mailSmtpUrl),
@@ -91,14 +93,7 @@ export function createIdentity({ db, repos, audit, origin, settings, logger }: C
   const tokens = new Tokens(repos.tokens, roles, audit);
   const bootstrap = new Bootstrap(() => repos.users.count());
   const sso = new Sso({
-    config: () => {
-      const issuer = settings.get(SETTINGS.oidcIssuer);
-      const clientId = settings.get(SETTINGS.oidcClientId);
-      const clientSecret = settings.get(SETTINGS.oidcClientSecret);
-      return issuer === "" || clientId === "" || clientSecret === ""
-        ? null
-        : { issuer, clientId, clientSecret, label: settings.get(SETTINGS.oidcLabel) };
-    },
+    config: () => ssoConfig(settings),
     redirectUri: () => `${origin("app")}/v1/auth/oidc/callback`,
     logger: logger.child({ mod: "sso" }),
   });
@@ -116,7 +111,17 @@ export function createIdentity({ db, repos, audit, origin, settings, logger }: C
     links,
     sso,
     passwords: passwordLogin,
+    signup,
   };
+}
+
+function ssoConfig(settings: Core["settings"]): SsoConfig | null {
+  const issuer = settings.get(SETTINGS.oidcIssuer);
+  const clientId = settings.get(SETTINGS.oidcClientId);
+  const clientSecret = settings.get(SETTINGS.oidcClientSecret);
+  return issuer === "" || clientId === "" || clientSecret === ""
+    ? null
+    : { issuer, clientId, clientSecret, label: settings.get(SETTINGS.oidcLabel) };
 }
 
 function orgPeople(

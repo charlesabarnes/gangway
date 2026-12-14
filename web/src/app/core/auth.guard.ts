@@ -30,7 +30,7 @@ export const authGuard: CanActivateFn = async (_route, state) => {
   const router = inject(Router);
   await auth.ensureLoaded();
   if (auth.authenticated()) return true;
-  if (auth.setupRequired()) return router.createUrlTree(['/setup']);
+  if (auth.setupRequired() && !auth.signup()) return router.createUrlTree(['/setup']);
   return router.createUrlTree(['/login'], {
     queryParams: state.url === '/' ? {} : { returnUrl: state.url },
   });
@@ -48,7 +48,7 @@ export const anonymousOnly: CanActivateFn = async (route) => {
     }
     return router.parseUrl(to);
   }
-  if (auth.setupRequired())
+  if (auth.setupRequired() && !auth.signup())
     return router.createUrlTree(['/setup'], { queryParams: route.queryParams });
   return true;
 };

@@ -148,6 +148,7 @@ export function make(
         sessionMaxAgeSec: 2_592_000,
         sso,
         passwords,
+        signup: s.signup,
       }),
   });
   const h = surfaceHandler(app, "app");

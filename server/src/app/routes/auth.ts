@@ -16,6 +16,7 @@ import type { EmailLinks } from "../../auth/links.ts";
 import type { OrgSwitch } from "../../auth/org-switch.ts";
 import type { RolePermissions } from "../../auth/roles.ts";
 import type { Sso } from "../../auth/sso.ts";
+import type { Signup } from "../../tenancy/signup.ts";
 import { AppError, forbidden, notFound, unauthorized } from "../../errors.ts";
 import { readJson } from "../problem.ts";
 import type { AppEnv } from "../env.ts";
@@ -54,6 +55,7 @@ export type AuthRouteDeps = {
   sso?: Sso | undefined;
   /** False only while an identity provider is set up and password sign-in is turned off. */
   passwords?: (() => boolean) | undefined;
+  signup?: Pick<Signup, "allows"> | undefined;
   /** Caps sign-in starts per source, so a flood cannot push out other people's pending state. */
   ssoStarts?: WindowLimiter | undefined;
 };
@@ -61,6 +63,8 @@ export type AuthRouteDeps = {
 const STATE_COOKIE = "gw_oidc";
 
 const passwordsOn = (d: AuthRouteDeps) => d.passwords?.() ?? true;
+
+const signupOn = (d: AuthRouteDeps) => d.signup?.allows(d.sso?.issuer() ?? "") === true;
 
 const refuseWithoutPasswords = (d: AuthRouteDeps) => {
   if (!passwordsOn(d)) {
@@ -251,6 +255,7 @@ export function authRoutes(pub: Hono<AppEnv>, d: AuthRouteDeps): void {
             passwordReset: passwordsOn(d) && d.links?.available === true,
             oidc: d.sso?.configured ? { label: d.sso.label() } : null,
             passwords: passwordsOn(d),
+            signup: signupOn(d),
           },
     );
   });
@@ -375,7 +380,9 @@ function ssoRoutes(pub: Hono<AppEnv>, d: AuthRouteDeps): void {
     if (!starts.allow(meta(c).ip)) {
       return back(c, "rate-limited");
     }
-    const { url, state } = await sso().begin(safeNext(c.req.query("next")));
+    const { url, state } = await sso().begin(safeNext(c.req.query("next")), {
+      prompt: c.req.query("prompt") === "create" ? "create" : undefined,
+    });
     setCookie(c, STATE_COOKIE, state, {
       prefix: "host",
       path: "/",

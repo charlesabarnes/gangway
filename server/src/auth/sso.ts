@@ -87,8 +87,15 @@ export class Sso {
     return this.#d.config()?.label ?? null;
   }
 
+  issuer(): string | null {
+    return this.#d.config()?.issuer ?? null;
+  }
+
   /** The provider's authorization URL, and the state the caller puts in a cookie. */
-  async begin(next: string): Promise<{ url: string; state: string }> {
+  async begin(
+    next: string,
+    o: { prompt?: "create" | undefined } = {},
+  ): Promise<{ url: string; state: string }> {
     const config = this.#require();
     const doc = await this.#discover(config.issuer);
     const state = b64url(randomBytes(32));
@@ -111,6 +118,9 @@ export class Sso {
     url.searchParams.set("nonce", nonce);
     url.searchParams.set("code_challenge", b64url(createHash("sha256").update(verifier).digest()));
     url.searchParams.set("code_challenge_method", "S256");
+    if (o.prompt !== undefined) {
+      url.searchParams.set("prompt", o.prompt);
+    }
     return { url: url.toString(), state };
   }
 

@@ -23,6 +23,36 @@ describe("sign-in through an OpenID Connect provider", () => {
     );
   });
 
+  test("prompt=create reaches the provider; any other value is dropped", async () => {
+    const t = make();
+    const prompt = async (query: string) =>
+      new URL(
+        (await t.req(`/v1/auth/oidc/start${query}`)).headers.get("location")!,
+      ).searchParams.getAll("prompt");
+    expect(await prompt("?prompt=create")).toEqual(["create"]);
+    expect(await prompt("?next=%2Fprojects&prompt=create")).toEqual(["create"]);
+    for (const other of ["", "?prompt=", "?prompt=login", "?prompt=none", "?prompt=CREATE"]) {
+      expect(await prompt(other)).toEqual([]);
+    }
+    expect(await prompt("?prompt=create%20login")).toEqual([]);
+    expect(await prompt("?prompt=login&prompt=create")).toEqual([]);
+  });
+
+  test("a sign-in started with prompt=create completes and goes to next", async () => {
+    const t = await withBo();
+    const start = await t.req("/v1/auth/oidc/start?next=%2Fprojects&prompt=create");
+    const to = new URL(start.headers.get("location")!);
+    t.p.state.challenge = to.searchParams.get("code_challenge")!;
+    t.p.state.nonce = to.searchParams.get("nonce")!;
+    const cookie = start.headers.get("set-cookie")!.split(";")[0]!;
+    const res = await t.req(
+      `/v1/auth/oidc/callback?code=abc&state=${to.searchParams.get("state")!}`,
+      { headers: { cookie } },
+    );
+    expect(res.headers.get("location")).toBe("/projects");
+    expect(t.sessionCookie(res)).toBeDefined();
+  });
+
   test("a known user is signed in and sent to next; the provider got client_secret_basic", async () => {
     const t = await withBo();
     const res = await t.signIn({ next: "/projects?x=1" });
@@ -201,6 +231,32 @@ describe("sign-in through an OpenID Connect provider", () => {
       passwords: true,
     });
     expect((await none.req("/v1/auth/oidc/start")).status).toBe(404);
+  });
+
+  test.each([
+    ["sign-up is off", {}, false],
+    ["sign-up is on for the provider", { signup: { issuer: ISSUER, limits: {} } }, true],
+    ["sign-up names no issuer", { signup: { issuer: "", limits: {} } }, false],
+    [
+      "sign-up names another issuer",
+      { signup: { issuer: "https://other.test", limits: {} } },
+      false,
+    ],
+    ["no provider is set up", { config: null, signup: { issuer: ISSUER, limits: {} } }, false],
+  ] as const)("the anonymous session's signup flag when %s", async (_name, o, signup) => {
+    const t = make(o);
+    expect(await (await t.req("/v1/auth/session")).json()).toMatchObject({
+      setupRequired: true,
+      signup,
+    });
+  });
+
+  test("a signed-in session carries no signup flag", async () => {
+    const t = await withBo({ signup: { issuer: ISSUER, limits: {} } });
+    const cookie = t.sessionCookie(await t.signIn())!;
+    const me = (await (await t.req("/v1/auth/session", { headers: { cookie } })).json()) as object;
+    expect(me).toMatchObject({ authenticated: true });
+    expect("signup" in me).toBe(false);
   });
 });
 
