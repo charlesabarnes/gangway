@@ -71,13 +71,13 @@ describe("readJson", () => {
 
   test("JSON under the cap parses; text that is not JSON is a 400", async () => {
     expect(await readJson(ctx('{"a":1}'))).toEqual({ a: 1 });
-    expect(readJson(ctx("{nope"))).rejects.toMatchObject({ status: 400 });
-    expect(readJson(ctx(""))).rejects.toMatchObject({ status: 400 });
+    await expect(readJson(ctx("{nope"))).rejects.toMatchObject({ status: 400 });
+    await expect(readJson(ctx(""))).rejects.toMatchObject({ status: 400 });
   });
 
   test("past 1 MiB it is a 413, and a route with the large cap still takes it", async () => {
     const doc = JSON.stringify({ text: "a".repeat(2 * MIB) });
-    expect(readJson(ctx(doc))).rejects.toMatchObject({ status: 413 });
+    await expect(readJson(ctx(doc))).rejects.toMatchObject({ status: 413 });
     expect(await readJson(ctx(doc), LARGE_JSON_BODY_BYTES)).toMatchObject({});
     expect(JSON_BODY_BYTES).toBe(MIB);
   });

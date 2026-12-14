@@ -66,8 +66,8 @@ describe("upload slots", () => {
     expect((await u.receive(first.id, bytes(300))).bytes).toBe(300);
     const second = u.issue(of("small"));
     expect(second.maxBytes).toBe(700);
-    expect(u.receive(second.id, bytes(701))).rejects.toMatchObject({ status: 413 });
-    expect(u.receive(second.id, bytes(701), 701)).rejects.toMatchObject({ status: 413 });
+    await expect(u.receive(second.id, bytes(701))).rejects.toMatchObject({ status: 413 });
+    await expect(u.receive(second.id, bytes(701), 701)).rejects.toMatchObject({ status: 413 });
     expect((await u.receive(second.id, bytes(700))).bytes).toBe(700);
     expect(() => u.issue(of("small"))).toThrow(/no storage left/);
   });
