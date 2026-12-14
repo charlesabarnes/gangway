@@ -1,6 +1,7 @@
 import type Dockerode from "dockerode";
 import { badRequest } from "../errors.ts";
 import type { ContainerSummary } from "./client-types.ts";
+import { sshTrust } from "./ssh-trust.ts";
 
 export function parseDockerHost(dockerHost: string): Dockerode.DockerOptions {
   const s = dockerHost.trim();
@@ -50,7 +51,11 @@ function sshTarget(url: URL, host: string): Dockerode.DockerOptions {
     host,
     port: url.port === "" ? 22 : Number(url.port),
     ...(url.username === "" ? {} : { username: decodeURIComponent(url.username) }),
-    sshOptions: { host, ...(url.port === "" ? {} : { port: Number(url.port) }) },
+    sshOptions: {
+      host,
+      ...(url.port === "" ? {} : { port: Number(url.port) }),
+      ...sshTrust(host, url.port === "" ? 22 : Number(url.port)),
+    },
   };
 }
 
