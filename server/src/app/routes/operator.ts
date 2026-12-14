@@ -11,7 +11,8 @@ import {
 import { actorId } from "../../auth/actor.ts";
 import type { UserIdentitiesRepo } from "../../db/repos/user-identities.ts";
 import type { UsersRepo } from "../../db/repos/users.ts";
-import { badRequest, notFound } from "../../errors.ts";
+import { badRequest, notFound, unprocessable } from "../../errors.ts";
+import type { PreviewContext } from "../../previews/context.ts";
 import { holdToLimits } from "../../tenancy/hold.ts";
 import { changedAcrossOrgs } from "../../tenancy/operator-previews.ts";
 import { createOrg, type OrgDeps } from "../../tenancy/orgs.ts";
@@ -45,6 +46,22 @@ const sinceOf = (raw: string | undefined): number | undefined => {
 };
 
 /** The server's operator acting on orgs by id: never a tenant's route. */
+// A plan cannot name a domain into being: the name would be dropped without a word.
+function served<T extends { limits: { previewDomain?: string | undefined } }>(
+  ctx: PreviewContext,
+  req: T,
+): T {
+  const named = req.limits.previewDomain;
+  const names = ctx.domains?.pinned() ?? [ctx.previewDomain()];
+  if (named !== undefined && !names.includes(named)) {
+    throw unprocessable(
+      `previewDomain "${named}" is not a domain this server names previews under; it has ${names.join(", ")}`,
+      { previewDomain: named, options: names },
+    );
+  }
+  return req;
+}
+
 export function operatorRoutes(api: Hono<AppEnv>, d: OperatorDeps): void {
   // With changedSince, only the orgs whose people or state changed after it: what seat billing reads.
   api.get("/operator/orgs", requirePermission("instance.orgs"), (c) =>
@@ -81,7 +98,7 @@ export function operatorRoutes(api: Hono<AppEnv>, d: OperatorDeps): void {
   // What a billing system calls when a plan changes; the same call twice changes nothing more.
   api.put("/operator/orgs/:id/limits", requirePermission("instance.orgs"), async (c) => {
     const org = orgOf(c.req.param("id"));
-    const req = OrgLimitsChangeSchema.parse(await readJson(c));
+    const req = served(d.ctx, OrgLimitsChangeSchema.parse(await readJson(c)));
     const actor = c.get("actor");
     const before = d.orgs.limitsOf(org.id) ?? null;
     const label = req.planLabel === undefined ? (before?.planLabel ?? null) : req.planLabel;

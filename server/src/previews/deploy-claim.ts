@@ -152,8 +152,11 @@ export function claimPreview(
     previewId: c.id,
     slug,
     previewDomain:
-      ctx.domains?.resolve({ preview: c.input.domain, project: c.policy.project }) ??
-      ctx.previewDomain(),
+      ctx.domains?.resolve({
+        preview: c.input.domain,
+        project: c.policy.project,
+        org: c.input.actor.orgId,
+      }) ?? ctx.previewDomain(),
     host: c.host,
     exposed: random ? numbered(c.exposed) : c.exposed,
     allocate: (n) =>
