@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
 import { Router, provideRouter } from '@angular/router';
 import { apiInterceptor } from './api.interceptor';
-import { anonymousOnly, authGuard, safeReturnUrl, setupOnly } from './auth.guard';
+import { HARD_NAVIGATE, anonymousOnly, authGuard, safeReturnUrl, setupOnly } from './auth.guard';
 import { AuthService } from './auth.service';
 import type { SessionInfo } from './api.types';
 
@@ -26,9 +26,16 @@ const HOSTED_FIRST_RUN: SessionInfo = {
   signup: true,
 };
 
+const HOSTED: SessionInfo = { ...ANON, oidc: { label: 'Sign in with Example' }, signup: true };
+const START = '/v1/auth/oidc/start?next=';
+
+beforeEach(() => sessionStorage.clear());
+
 function setup() {
+  const went: string[] = [];
   TestBed.configureTestingModule({
     providers: [
+      { provide: HARD_NAVIGATE, useValue: (url: string) => went.push(url) },
       provideRouter([
         { path: 'login', component: Blank, canActivate: [anonymousOnly] },
         { path: 'setup', component: Blank, canActivate: [setupOnly] },
@@ -57,7 +64,7 @@ function setup() {
     await nav;
     return router.url;
   };
-  return { http, router, auth, go };
+  return { http, router, auth, go, went };
 }
 
 describe('AuthService', () => {
@@ -120,6 +127,11 @@ describe('AuthService', () => {
   });
 });
 
+const fail = (r: { error(e: ProgressEvent): void }): boolean => {
+  r.error(new ProgressEvent('error'));
+  return true;
+};
+
 describe('guards', () => {
   it('lets a signed-in user through', async () =>
     expect(await setup().go('/previews', ADA)).toBe('/previews'));
@@ -134,14 +146,85 @@ describe('guards', () => {
     expect(await setup().go('/login', FIRST_RUN)).toBe('/setup');
   });
 
-  it('where people may sign up, a first run shows the public the login page', async () => {
-    expect(await setup().go('/previews', HOSTED_FIRST_RUN)).toBe('/login?returnUrl=%2Fpreviews');
-    TestBed.resetTestingModule();
-    expect(await setup().go('/', HOSTED_FIRST_RUN)).toBe('/login?returnUrl=%2Fpreviews');
-    TestBed.resetTestingModule();
-    expect(await setup().go('/login', HOSTED_FIRST_RUN)).toBe('/login');
-    TestBed.resetTestingModule();
+  it('where people may sign up, a first run still leaves setup to its link', async () => {
     expect(await setup().go('/setup?token=x', HOSTED_FIRST_RUN)).toBe('/setup?token=x');
+    TestBed.resetTestingModule();
+    const t = setup();
+    await t.go('/previews', HOSTED_FIRST_RUN);
+    expect(t.went).toEqual([`${START}%2Fpreviews`]);
+  });
+
+  it('where people may sign up, a guarded page goes straight to the provider', async () => {
+    const t = setup();
+    await t.go('/previews/01ABC', HOSTED);
+    expect(t.went).toEqual([`${START}%2Fpreviews%2F01ABC`]);
+    expect(t.router.url).not.toContain('/login');
+  });
+
+  it('where people may sign up, the root path and a bare /login go to the provider', async () => {
+    const root = setup();
+    await root.go('/', HOSTED);
+    expect(root.went).toEqual([`${START}%2Fpreviews`]);
+    TestBed.resetTestingModule();
+    sessionStorage.clear();
+    const bare = setup();
+    await bare.go('/login', HOSTED);
+    expect(bare.went).toEqual([`${START}%2F`]);
+  });
+
+  it('never hands the provider a returnUrl off this origin', async () => {
+    const t = setup();
+    await t.go('/login?returnUrl=%2F%2Fevil.example', HOSTED);
+    expect(t.went).toEqual([`${START}%2F`]);
+  });
+
+  it('/login?create=1 goes to the provider asking for a new account', async () => {
+    const t = setup();
+    await t.go('/login?create=1', HOSTED);
+    expect(t.went).toEqual([`${START}%2F&prompt=create`]);
+  });
+
+  it.each([
+    ['after signing out', '/login?signed-out=1'],
+    ['when the password form is asked for', '/login?password=1'],
+    ['when the provider refused', '/login?sso=no-account'],
+    ['when the provider failed', '/login?sso=failed&returnUrl=%2Fpreviews'],
+    ['when the provider is rate-limited', '/login?sso=rate-limited&create=1'],
+  ])('where people may sign up, the card stays %s', async (_why, url) => {
+    const t = setup();
+    expect(await t.go(url, HOSTED)).toBe(url);
+    expect(t.went).toEqual([]);
+  });
+
+  it('a second trip to the provider moments after the first shows the card instead', async () => {
+    const first = setup();
+    await first.go('/previews', HOSTED);
+    expect(first.went.length).toBe(1);
+    TestBed.resetTestingModule();
+    const again = setup();
+    expect(await again.go('/previews', HOSTED)).toBe('/login?returnUrl=%2Fpreviews');
+    expect(again.went).toEqual([]);
+  });
+
+  it('with sign-up off, or no provider, nobody is sent anywhere but the card', async () => {
+    const off: SessionInfo = { ...ANON, oidc: { label: 'Sign in with Example' } };
+    for (const info of [off, { ...ANON, signup: true }, ANON]) {
+      const t = setup();
+      expect(await t.go('/previews', info)).toBe('/login?returnUrl=%2Fpreviews');
+      expect(await t.go('/login?create=1')).toBe('/login?create=1');
+      expect(t.went).toEqual([]);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('when the session cannot be fetched, the card shows and nothing redirects', async () => {
+    const t = setup();
+    const nav = t.router.navigateByUrl('/previews');
+    for (let i = 0; i < 50 && t.http.match('/v1/auth/session').every((r) => !fail(r)); i++)
+      await new Promise((r) => setTimeout(r));
+    await nav;
+    expect(t.router.url).toBe('/login?returnUrl=%2Fpreviews');
+    expect(t.went).toEqual([]);
   });
 
   it('a sign-up flag with no provider still sends a first run to setup', async () => {

@@ -23,7 +23,11 @@ import { AuthCard, FIELD, LABEL } from './auth-card';
           <p class="text-sm leading-snug text-muted">
             Nothing after a few minutes? Check your spam folder, or ask your gangway admin.
           </p>
-          <a routerLink="/login" class="gw-action inline-block" data-testid="back"
+          <a
+            routerLink="/login"
+            [queryParams]="{ password: 1 }"
+            class="gw-action inline-block"
+            data-testid="back"
             >Back to log in</a
           >
         </div>
@@ -56,7 +60,11 @@ import { AuthCard, FIELD, LABEL } from './auth-card';
           >
             {{ busy() ? 'Sending…' : 'Email me a link' }}
           </button>
-          <a routerLink="/login" class="gw-action inline-block" data-testid="back"
+          <a
+            routerLink="/login"
+            [queryParams]="{ password: 1 }"
+            class="gw-action inline-block"
+            data-testid="back"
             >Back to log in</a
           >
         </form>

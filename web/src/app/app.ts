@@ -42,6 +42,6 @@ export class App {
 
   protected async logout(): Promise<void> {
     await this.auth.logout().catch(() => {});
-    await this.#router.navigateByUrl('/login');
+    await this.#router.navigateByUrl('/login?signed-out=1');
   }
 }
