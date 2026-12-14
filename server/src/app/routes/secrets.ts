@@ -6,6 +6,7 @@ import type { ProjectsRepo } from "../../db/repos/projects.ts";
 import { notFound } from "../../errors.ts";
 import { nameOf } from "../../mcp/resolve.ts";
 import type { PreviewContext } from "../../previews/context.ts";
+import { LARGE_JSON_BODY_BYTES } from "../../util/body.ts";
 import { readJson } from "../problem.ts";
 import { changeSecrets, listSecrets, type SecretChangeDeps } from "../../secrets/change.ts";
 import type { AppEnv } from "../env.ts";
@@ -19,7 +20,7 @@ export function secretRoutes(api: Hono<AppEnv>, d: SecretChangeDeps): void {
   );
 
   api.patch("/secrets", requirePermission("repos.secrets"), async (c) => {
-    const patch = EnvPatchSchema.parse(await readJson(c));
+    const patch = EnvPatchSchema.parse(await readJson(c, LARGE_JSON_BODY_BYTES));
     return c.json(changeSecrets(d, c.get("actor"), ORG, patch));
   });
 }
@@ -51,7 +52,7 @@ export function previewSecretRoutes(api: Hono<AppEnv>, d: PreviewSecretDeps): vo
   api.patch("/previews/:id/env", requirePermission(...SECRETS), async (c) => {
     const actor = c.get("actor");
     const target = previewTarget(d, actor, c.req.param("id"));
-    const patch = EnvPatchSchema.parse(await readJson(c));
+    const patch = EnvPatchSchema.parse(await readJson(c, LARGE_JSON_BODY_BYTES));
     return c.json(changeSecrets(d, actor, target, patch));
   });
 }

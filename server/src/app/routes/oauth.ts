@@ -5,6 +5,7 @@ import { sourceKey } from "../../auth/limiter.ts";
 import { notFound } from "../../errors.ts";
 import { RegistrationError } from "../../oauth/client-registration.ts";
 import { OAuthError, type OAuthServer } from "../../oauth/server.ts";
+import { readCapped } from "../../util/body.ts";
 import type { AppEnv } from "../env.ts";
 import { requirePermission } from "../middleware/auth.ts";
 import { problemResponse, readJson } from "../problem.ts";
@@ -35,6 +36,13 @@ function errorPage(message: string): Response {
       "referrer-policy": "no-referrer",
     },
   });
+}
+
+const MAX_OAUTH_BODY_BYTES = 16 * 1024;
+
+async function readText(req: Request): Promise<string | null> {
+  const bytes = await readCapped(req, MAX_OAUTH_BODY_BYTES);
+  return bytes && new TextDecoder().decode(bytes);
 }
 
 const NO_STORE = { "cache-control": "no-store", pragma: "no-cache" };
@@ -84,9 +92,9 @@ function registerRoute(
     if (!(c.req.header("content-type") ?? "").toLowerCase().startsWith("application/json")) {
       return fail("invalid_client_metadata", "send the client metadata as application/json");
     }
-    const text = await c.req.text();
-    if (text.length > 16 * 1024) {
-      return fail("invalid_client_metadata", "the request is too large");
+    const text = await readText(c.req.raw);
+    if (text === null) {
+      return fail("invalid_client_metadata", "the request is too large", 413);
     }
     let body: unknown;
     try {
@@ -158,9 +166,9 @@ export function oauthRootRoutes(app: Hono<AppEnv>, d: OAuthRouteDeps): void {
     ) {
       return fail("invalid_request", "the token endpoint takes application/x-www-form-urlencoded");
     }
-    const text = await c.req.text();
-    if (text.length > 16 * 1024) {
-      return fail("invalid_request", "the request is too large");
+    const text = await readText(c.req.raw);
+    if (text === null) {
+      return fail("invalid_request", "the request is too large", 413);
     }
     const form = new URLSearchParams(text);
     for (const k of new Set(form.keys())) {

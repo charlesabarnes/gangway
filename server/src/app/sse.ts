@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { streamSSE } from "hono/streaming";
+import { untimed } from "../net/idle.ts";
 import type { AppEnv } from "./env.ts";
 
 export type SseMessage = { id: string; event: string; data: string };
@@ -24,6 +25,7 @@ export function resumeCursor(c: Context<AppEnv>): number {
 export function sse(c: Context<AppEnv>, source: SseSource, o: SseOptions = {}): Response {
   const heartbeatMs = o.heartbeatMs ?? 15_000;
   const maxQueue = o.maxQueue ?? SSE_MAX_QUEUE;
+  untimed(c.req.raw);
 
   const res = streamSSE(c, async (stream) => {
     const queue: SseMessage[] = [];

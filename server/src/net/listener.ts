@@ -5,6 +5,7 @@ import { dispatch, hostKind, type DispatchDeps } from "./dispatch.ts";
 import { stripGangwayCookies } from "./gate.ts";
 import { tooManyPage } from "./error-pages.ts";
 import { isWebSocketUpgrade } from "./headers.ts";
+import { onUntimed } from "./idle.ts";
 import { normalizeHost } from "@gangway/shared/hostname";
 import { wsRelay, type WsData } from "./ws-relay.ts";
 
@@ -120,8 +121,9 @@ export function startListener(o: ListenerOptions): RunningListener {
         }
       }
 
-      // SSE and slow uploads must outlive the idle timeout.
-      server.timeout(req, 0);
+      onUntimed(req, () => {
+        server.timeout(req, 0);
+      });
       return dispatch(req, o.deps);
     },
 

@@ -96,6 +96,38 @@ export class Bounded<V> {
   }
 }
 
+export class FailureCeiling {
+  readonly #max: number;
+  readonly #windowMs: number;
+  readonly #now: () => number;
+  readonly #failures: Bounded<number[]>;
+
+  constructor(o: { max: number; windowMs: number; now?: () => number; maxKeys?: number }) {
+    this.#max = o.max;
+    this.#windowMs = o.windowMs;
+    this.#now = o.now ?? Date.now;
+    this.#failures = new Bounded(o.maxKeys ?? 10_000, (f) => f.length >= this.#max);
+  }
+
+  #recent(key: string, now: number): number[] {
+    return (this.#failures.get(key) ?? []).filter((t) => t > now - this.#windowMs);
+  }
+
+  retryAfterSec(key: string): number | null {
+    const now = this.#now();
+    const recent = this.#recent(key, now);
+    if (recent.length < this.#max) {
+      return null;
+    }
+    return Math.max(1, Math.ceil(((recent[0] ?? now) + this.#windowMs - now) / 1000));
+  }
+
+  fail(key: string): void {
+    const now = this.#now();
+    this.#failures.set(key, [...this.#recent(key, now), now].slice(-this.#max));
+  }
+}
+
 export class LoginLimiter {
   readonly #o: Required<LimiterOptions>;
   readonly #now: () => number;

@@ -7,9 +7,9 @@ import { AppError, conflict, notFound, unprocessable } from "../errors.ts";
 
 const UPLOAD_TTL_MS = 15 * 60_000;
 export const MAX_UPLOAD_BYTES = 256 * 1024 * 1024;
-const MAX_PER_OWNER = 10;
-const MAX_PER_ORG = 25;
-const MAX_PENDING = 100;
+const MAX_PER_OWNER = 3;
+const MAX_PER_ORG = 4;
+const MAX_PENDING = 400;
 const ID = /^[A-Za-z0-9_-]{43}$/;
 
 type Slot = {
@@ -19,6 +19,7 @@ type Slot = {
   expiresAt: number;
   state: "waiting" | "receiving" | "received" | "taken";
   bytes: number;
+  maxBytes: number;
   sha256: string;
 };
 
@@ -36,6 +37,7 @@ export class Uploads {
   readonly #now: () => number;
   readonly #maxBytes: number;
   readonly #admit: (actor: Actor) => void;
+  readonly #room: (actor: Actor) => number | undefined;
   readonly #slots = new Map<string, Slot>();
 
   constructor(o: {
@@ -45,12 +47,14 @@ export class Uploads {
     maxBytes?: number;
     /** Throws when the actor may not upload at all, such as for a suspended org. */
     admit?: (actor: Actor) => void;
+    room?: (actor: Actor) => number | undefined;
   }) {
     this.#dir = o.dir;
     this.#url = o.url;
     this.#now = o.now ?? Date.now;
     this.#maxBytes = o.maxBytes ?? MAX_UPLOAD_BYTES;
     this.#admit = o.admit ?? (() => {});
+    this.#room = o.room ?? (() => undefined);
     mkdirSync(this.#dir, { recursive: true, mode: 0o700 });
     for (const f of readdirSync(this.#dir)) {
       rmSync(join(this.#dir, f), { force: true, recursive: true });
@@ -75,19 +79,16 @@ export class Uploads {
     this.#admit(actor);
     this.#sweep();
     const owner = actorId(actor);
-    const mine = [...this.#slots.values()].filter(
-      (s) => s.owner === owner && s.state !== "taken",
-    ).length;
-    if (mine >= MAX_PER_OWNER) {
+    const held = [...this.#slots.values()].filter(
+      (s) => s.orgId === actor.orgId && s.state !== "taken",
+    );
+    if (held.filter((s) => s.owner === owner).length >= MAX_PER_OWNER) {
       throw new AppError(
         "rate_limited",
         `${MAX_PER_OWNER} uploads are already waiting for this credential; use or let them expire (${UPLOAD_TTL_MS / 60_000} min)`,
       );
     }
-    const orgs = [...this.#slots.values()].filter(
-      (s) => s.orgId === actor.orgId && s.state !== "taken",
-    ).length;
-    if (orgs >= MAX_PER_ORG) {
+    if (held.length >= MAX_PER_ORG) {
       throw new AppError(
         "rate_limited",
         `${MAX_PER_ORG} uploads are already waiting for this org; use or let them expire (${UPLOAD_TTL_MS / 60_000} min)`,
@@ -99,6 +100,7 @@ export class Uploads {
         "too many uploads are waiting on this server; try again in a few minutes",
       );
     }
+    const maxBytes = this.#allowance(actor, held);
     const id = randomBytes(32).toString("base64url");
     const slot: Slot = {
       id,
@@ -107,10 +109,30 @@ export class Uploads {
       expiresAt: this.#now() + UPLOAD_TTL_MS,
       state: "waiting",
       bytes: 0,
+      maxBytes,
       sha256: "",
     };
     this.#slots.set(id, slot);
-    return { id, url: this.#url(id), expiresAt: slot.expiresAt, maxBytes: this.#maxBytes };
+    return { id, url: this.#url(id), expiresAt: slot.expiresAt, maxBytes };
+  }
+
+  #allowance(actor: Actor, held: Slot[]): number {
+    const room = this.#room(actor);
+    if (room === undefined) {
+      return this.#maxBytes;
+    }
+    const reserved = held.reduce((n, s) => n + (s.state === "received" ? s.bytes : s.maxBytes), 0);
+    if (room - reserved <= 0) {
+      throw conflict(
+        "this org's plan has no storage left for another upload; destroy a site, or use the uploads that are waiting or let them expire",
+      );
+    }
+    return Math.min(this.#maxBytes, room - reserved);
+  }
+
+  waiting(id: string): boolean {
+    const slot = this.#slots.get(id);
+    return slot?.state === "waiting" && slot.expiresAt > this.#now();
   }
 
   async receive(
@@ -129,8 +151,8 @@ export class Uploads {
     if (!body) {
       throw unprocessable("send the tar.gz as the request body");
     }
-    if (declaredLength !== undefined && declaredLength > this.#maxBytes) {
-      throw new AppError("payload_too_large", `at most ${this.#maxBytes} bytes`);
+    if (declaredLength !== undefined && declaredLength > slot.maxBytes) {
+      throw new AppError("payload_too_large", `at most ${slot.maxBytes} bytes`);
     }
     slot.state = "receiving";
     const path = this.#path(id);
@@ -140,8 +162,8 @@ export class Uploads {
     try {
       for await (const chunk of body) {
         bytes += chunk.byteLength;
-        if (bytes > this.#maxBytes) {
-          throw new AppError("payload_too_large", `at most ${this.#maxBytes} bytes`);
+        if (bytes > slot.maxBytes) {
+          throw new AppError("payload_too_large", `at most ${slot.maxBytes} bytes`);
         }
         hash.update(chunk);
         await fh.write(chunk);

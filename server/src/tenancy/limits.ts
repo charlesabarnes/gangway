@@ -70,6 +70,14 @@ export function checkStorage(
   }
 }
 
+export function storageLeft(
+  ctx: Pick<LimitsContext, "orgLimits"> & { previews: { bytesUsed(orgId: string): number } },
+  orgId: string,
+): number | undefined {
+  const cap = ctx.orgLimits?.(orgId)?.storageBytes;
+  return cap === undefined ? undefined : cap - ctx.previews.bytesUsed(orgId);
+}
+
 /** The latest a preview of this org that started at `start` may live to; undefined: no cap. */
 export function lifetimeCap(
   ctx: Pick<LimitsContext, "orgLimits">,

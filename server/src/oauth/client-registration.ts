@@ -87,19 +87,21 @@ export function parseRegistration(body: unknown): { clientName: string; redirect
 export class ClientRegistry {
   readonly #repo: OAuthClientsRepo;
   readonly #now: () => number;
+  readonly #max: number;
 
-  constructor(repo: OAuthClientsRepo, now: () => number = Date.now) {
+  constructor(repo: OAuthClientsRepo, now: () => number = Date.now, max = MAX_CLIENTS) {
     this.#repo = repo;
     this.#now = now;
+    this.#max = max;
   }
 
   register(body: unknown): RegistrationResponse {
     const { clientName, redirectUris } = parseRegistration(body);
     const now = this.#now();
-    if (this.#repo.count() >= MAX_CLIENTS) {
+    if (this.#repo.count() >= this.#max) {
       this.#repo.purgeUnused(now - UNUSED_FOR_MS);
       this.#repo.purgeIdle(now - IDLE_FOR_MS);
-      if (this.#repo.count() >= MAX_CLIENTS) {
+      if (this.#repo.count() >= this.#max && !this.#repo.evictOldestUnused()) {
         throw new RegistrationError(
           "temporarily_unavailable",
           "too many registered clients; try again later",

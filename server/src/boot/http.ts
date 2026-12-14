@@ -9,7 +9,7 @@ import { McpSurface } from "../app/mcp-surface.ts";
 import type { AuthDeps } from "../app/middleware/auth.ts";
 import { oauthRootRoutes } from "../app/routes/oauth.ts";
 import { chainVerifiers, confinedToOrg, orgBound, staticTokenVerifier } from "../auth/actor.ts";
-import { LoginLimiter } from "../auth/limiter.ts";
+import { FailureCeiling, LoginLimiter } from "../auth/limiter.ts";
 import { GitHubOidc, workflowVerifier } from "../auth/oidc.ts";
 import { Tools } from "../mcp/tools.ts";
 import { SecretUploads } from "../mcp/secret-uploads.ts";
@@ -24,7 +24,7 @@ import type { Identity } from "./identity.ts";
 import { publicRoutes, v1Routes } from "./routes.ts";
 import { claimDeps } from "./domains.ts";
 import { acrossOrgs } from "../tenancy/scope.ts";
-import { admitChange } from "../tenancy/limits.ts";
+import { admitChange, storageLeft } from "../tenancy/limits.ts";
 
 export type HttpParts = PreviewWiring &
   Pick<ForgeWiring, "githubApp" | "pulls" | "branches"> & {
@@ -77,6 +77,7 @@ function createGate({ repos, settings, previewPasswords, origin, logger }: HttpD
     },
     passwords: previewPasswords,
     limiter: new LoginLimiter({ emailFree: 10 }),
+    ceiling: new FailureCeiling({ max: 300, windowMs: 15 * 60_000 }),
     loginDefault: (entry) =>
       settings.get(SETTINGS.previewPasswordLogin, settings.orgOfPreview(entry.previewId)),
     onPasswordFailure: (entry, clientIp, reason) => {
@@ -128,6 +129,7 @@ function createMcp(d: HttpDeps): McpSurface {
     admit: (actor) => {
       admitChange(d.ctx, actor.orgId);
     },
+    room: (actor) => storageLeft(d.ctx, actor.orgId),
   });
   const secretUploads = new SecretUploads({ url: (id) => `${mcpOrigin()}/secret-uploads/${id}` });
   return new McpSurface({

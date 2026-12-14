@@ -120,6 +120,77 @@ describe("the registry", () => {
     expect(repo.purgeIdle(200)).toBe(0);
     expect(repo.count()).toBe(3);
   });
+
+  const grantFor = (s: ReturnType<typeof setupAccounts>, user: string, client: string) =>
+    s.db.run(
+      `INSERT INTO oauth_grants (id, user_id, client_id, client_name, redirect_uri, resource,
+         access_hash, access_expires_at, refresh_hash, refresh_expires_at, absolute_expires_at,
+         created_at)
+       VALUES ($id, $user, $client, 'x', 'http://localhost/cb', 'r', $id, 1, $client, 1, 1, 1)`,
+      { id: `g-${client}`, user, client },
+    );
+
+  test("a full table gives way to a new client by its oldest never-used one", () => {
+    const s = setupAccounts();
+    let now = 1_000_000;
+    const repo = new OAuthClientsRepo(s.db);
+    const reg = new ClientRegistry(repo, () => now, 3);
+    const ids = [1, 2, 3].map((n) => {
+      now += 1_000;
+      return reg.register({ redirect_uris: [`http://localhost/${n}`] }).client_id;
+    });
+    reg.approved(ids[0]!);
+    now += 1_000;
+    const fourth = reg.register({ redirect_uris: ["http://localhost/4"] }).client_id;
+    expect(repo.count()).toBe(3);
+    expect(reg.get(ids[0]!).clientId).toBe(ids[0]!);
+    expect(() => reg.get(ids[1]!)).toThrow("no client is registered");
+    expect(reg.get(ids[2]!).clientId).toBe(ids[2]!);
+    now += 1_000;
+    reg.register({ redirect_uris: ["http://localhost/5"] });
+    expect(() => reg.get(ids[2]!)).toThrow("no client is registered");
+    expect(reg.get(fourth).clientId).toBe(fourth);
+    expect(repo.count()).toBe(3);
+  });
+
+  test("a client that holds a grant is never the one evicted", async () => {
+    const s = setupAccounts();
+    const { user } = await s.admin();
+    let now = 1_000_000;
+    const repo = new OAuthClientsRepo(s.db);
+    const reg = new ClientRegistry(repo, () => now, 2);
+    const granted = reg.register({ redirect_uris: ["http://localhost/a"] }).client_id;
+    grantFor(s, user.id, granted);
+    now += 1_000;
+    const unused = reg.register({ redirect_uris: ["http://localhost/b"] }).client_id;
+    now += 1_000;
+    reg.register({ redirect_uris: ["http://localhost/c"] });
+    expect(reg.get(granted).clientId).toBe(granted);
+    expect(() => reg.get(unused)).toThrow("no client is registered");
+  });
+
+  test("a table full of clients in use still refuses, and evicts none of them", async () => {
+    const s = setupAccounts();
+    const { user } = await s.admin();
+    const repo = new OAuthClientsRepo(s.db);
+    const reg = new ClientRegistry(repo, () => 1_000_000, 2);
+    const approved = reg.register({ redirect_uris: ["http://localhost/a"] }).client_id;
+    const granted = reg.register({ redirect_uris: ["http://localhost/b"] }).client_id;
+    reg.approved(approved);
+    grantFor(s, user.id, granted);
+    let refusal: unknown;
+    try {
+      reg.register({ redirect_uris: ["http://localhost/c"] });
+    } catch (e) {
+      refusal = e;
+    }
+    expect(refusal).toBeInstanceOf(RegistrationError);
+    expect((refusal as RegistrationError).code).toBe("temporarily_unavailable");
+    expect(repo.count()).toBe(2);
+    expect(repo.evictOldestUnused()).toBe(false);
+    expect(reg.get(approved).clientId).toBe(approved);
+    expect(reg.get(granted).clientId).toBe(granted);
+  });
 });
 
 describe("over HTTP, as a client without a metadata document drives it", () => {

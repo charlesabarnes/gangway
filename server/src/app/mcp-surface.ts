@@ -8,6 +8,7 @@ import { errorHandler, problemResponse } from "./problem.ts";
 import { forbidden, notFound, unauthorized } from "../errors.ts";
 import type { Logger } from "../logger.ts";
 import type { SurfaceHandler } from "../net/dispatch.ts";
+import { untimed } from "../net/idle.ts";
 import { ulid } from "../util/ulid.ts";
 import type { Tools } from "../mcp/tools.ts";
 import type { SecretUploads } from "../mcp/secret-uploads.ts";
@@ -100,6 +101,9 @@ export class McpSurface {
             c,
             forbidden("browser requests are not accepted on the MCP surface"),
           );
+        }
+        if (uploads.waiting(c.req.param("id"))) {
+          untimed(c.req.raw);
         }
         const declared = Number(c.req.header("content-length"));
         const got = await uploads.receive(
@@ -208,6 +212,7 @@ export class McpSurface {
     if (!actor) {
       return problemResponse(c, unauthorized(), { "www-authenticate": this.#challenge() });
     }
+    untimed(req);
     const missing = await this.#stepUp(req, actor);
     if (missing) {
       return problemResponse(
