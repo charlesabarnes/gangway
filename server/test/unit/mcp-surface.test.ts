@@ -3,9 +3,10 @@ import { describe, expect, test } from "bun:test";
 import { guideMarkdown } from "@gangway/shared/artifact/index";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { McpSurface } from "../../src/app/mcp-surface.ts";
+import { MCP_BODY_BYTES, McpSurface } from "../../src/app/mcp-surface.ts";
 import { staticTokenVerifier, tokenActor } from "../../src/auth/actor.ts";
 import { artifactPrompt, INSTRUCTIONS } from "../../src/mcp/guide.ts";
+import { MAX_BYTES } from "../../src/mcp/pack.ts";
 import { resolvePreview } from "../../src/mcp/resolve.ts";
 import { PUSH_WORKFLOW_PATH_IN_REPO, WORKFLOW_PATH_IN_REPO } from "../../src/projects/workflow.ts";
 import { silentLogger } from "../helpers/logger.ts";
@@ -179,6 +180,89 @@ describe("the mcp surface", () => {
     expect(result.isError).toBeFalsy();
     expect(result.content[0].text).toStartWith("ready: https://modern.preview.localhost:8443/");
     expect(s.mcp.open).toBe(0);
+  });
+
+  test("a body past the cap is a 413, and is not read to its end", async () => {
+    const s = surface();
+    const signedIn = new McpSurface({
+      tools: s.tools,
+      verifyToken: () => tokenActor("oauth:grant-1", ["read", "deploy"], HOME_ORG_ID),
+      logger: silentLogger(),
+    });
+    const CHUNK = 64 * 1024;
+    let sent = 0;
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        sent += CHUNK;
+        c.enqueue(new Uint8Array(CHUNK).fill(0x61));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const post = (headers: Record<string, string>) =>
+      signedIn.handler()(
+        new Request("https://mcp.preview.localhost:8443/", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            authorization: `Bearer ${TOKEN}`,
+            ...headers,
+          },
+          body,
+          duplex: "half",
+        }),
+        { clientIp: "203.0.113.9" },
+      );
+    const res = await post({});
+    expect(res.status).toBe(413);
+    expect(res.headers.get("content-type")).toContain("application/problem+json");
+    expect(sent).toBeLessThanOrEqual(MCP_BODY_BYTES + 2 * CHUNK);
+    expect(cancelled).toBe(true);
+    expect(signedIn.open).toBe(0);
+
+    const declared = await s.call({
+      body: {},
+      headers: { "content-length": String(MCP_BODY_BYTES + 1) },
+    });
+    expect(declared.status).toBe(413);
+  });
+
+  test("a body past the cap from no one is a 401 before a byte is read", async () => {
+    const s = surface();
+    let pulled = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        pulled++;
+        c.enqueue(new Uint8Array(1024));
+      },
+    });
+    const res = await s.mcp.handler()(
+      new Request("https://mcp.preview.localhost:8443/", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
+        duplex: "half",
+      }),
+      { clientIp: "203.0.113.9" },
+    );
+    expect(res.status).toBe(401);
+    expect(pulled).toBeLessThanOrEqual(2);
+  });
+
+  test("the largest deploy a tool accepts fits under the cap, however it is escaped", async () => {
+    const s = surface();
+    const page = "\u0001".repeat(MAX_BYTES);
+    expect(JSON.stringify(page).length).toBe(6 * MAX_BYTES + 2);
+    expect(6 * MAX_BYTES + 64 * 1024).toBeLessThan(MCP_BODY_BYTES);
+    const res = await s.modern(2, "tools/call", {
+      name: "deploy",
+      arguments: { files: { "index.html": page }, name: "widest", visibility: "public" },
+    });
+    expect(res.status).toBe(200);
+    const result = (await s.messages(res)).find((m) => m.id === 2)!.result;
+    expect(result.isError).toBeFalsy();
   });
 
   test("tool schemas are plain JSON Schema, and arguments are still checked", async () => {
