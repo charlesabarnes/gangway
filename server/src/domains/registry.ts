@@ -15,6 +15,7 @@ export type RegistryDeps = {
   projects: Pick<ProjectsRepo, "get">;
   /** GANGWAY_PREVIEW_DOMAINS: wildcard domains pinned by the environment, beside previewDomain. */
   pinned: readonly string[];
+  planDomain?: (orgId: string) => string | undefined;
 };
 
 type Snapshot = {
@@ -74,13 +75,21 @@ export class DomainRegistry {
     return s.all.list;
   }
 
-  /** For the current org: across every org only in background work. */
-  availableTo(projectId: string | null): string[] {
+  planDomain(orgId: string | null | undefined): string | undefined {
+    const scope = orgScope();
+    const org = orgId ?? (scope === "fleet" ? undefined : scope.org);
+    const name = org === undefined ? undefined : this.#d.planDomain?.(org);
+    return name !== undefined && this.pinned().includes(name) ? name : undefined;
+  }
+
+  /** For the current org: across every org only in background work. A plan's domain is the only one of the server's. */
+  availableTo(projectId: string | null, orgId?: string | null): string[] {
     const s = this.#snapshot();
     const scope = orgScope();
     const org = scope === "fleet" ? [...s.org.values()].flat() : (s.org.get(scope.org) ?? []);
     const own = projectId === null ? [] : (s.byProject.get(projectId) ?? []);
-    return [...new Set([...this.pinned(), ...org, ...own])];
+    const plan = this.planDomain(orgId);
+    return [...new Set([...(plan === undefined ? this.pinned() : [plan]), ...org, ...own])];
   }
 
   assertAvailable(name: string, projectId: string | null): void {
@@ -93,24 +102,26 @@ export class DomainRegistry {
     }
   }
 
-  /** Its own choice, then its project's, then the default; a lost claim falls through. */
+  /** Its own choice, then its project's, then its plan's, then the default; a lost claim falls through. */
   resolve(choice: {
     preview?: string | null | undefined;
-    project?: Pick<Project, "id" | "domain"> | null | undefined;
+    project?: (Pick<Project, "id" | "domain"> & { orgId?: string | null }) | null | undefined;
+    org?: string | null | undefined;
   }): string {
     const projectId = choice.project?.id ?? null;
-    const options = this.availableTo(projectId);
+    const org = choice.org ?? choice.project?.orgId;
+    const options = this.availableTo(projectId, org);
     for (const c of [choice.preview, choice.project?.domain]) {
       if (c && options.includes(c)) {
         return c;
       }
     }
-    return this.defaultDomain();
+    return this.planDomain(org) ?? this.defaultDomain();
   }
 
-  domainOf(preview: { domain: string | null; projectId: string | null }): string {
+  domainOf(preview: { domain: string | null; projectId: string | null; orgId?: string }): string {
     const project = preview.projectId ? this.#d.projects.get(preview.projectId) : undefined;
-    return this.resolve({ preview: preview.domain, project: project ?? null });
+    return this.resolve({ preview: preview.domain, project: project ?? null, org: preview.orgId });
   }
 
   aliasTarget(host: string): string | undefined {

@@ -22,6 +22,7 @@ export type OrgLimits = {
   containers?: boolean;
   buildMinutes?: number;
   randomNames?: boolean;
+  previewDomain?: string;
 };
 
 export type OrgOverview = {

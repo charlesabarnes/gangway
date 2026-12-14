@@ -68,3 +68,22 @@ test("a plan that stops running containers sleeps the org's apps and keeps them 
   expect((await visit(app.host)).status).toBe(200);
   expect(await stateOf(app.id)).toBe("awake");
 });
+
+test("a plan cannot name a preview domain the server does not answer for", async () => {
+  const dir = tempDir();
+  const running = await bootWithFakeDaemon(dir, await freePort());
+  try {
+    const admin = client(running);
+    const made = await admin(API, "/v1/operator/orgs", send("POST", { slug: "dom", name: "Dom" }));
+    const id = ((await made.json()) as { org: { id: string } }).org.id;
+    const put = (previewDomain: string) =>
+      admin(API, `/v1/operator/orgs/${id}/limits`, send("PUT", { limits: { previewDomain } }));
+    const refused = await put("nowhere.example");
+    expect(refused.status).toBe(422);
+    const { options } = (await refused.json()) as { options: string[] };
+    expect(options.length).toBeGreaterThan(0);
+    expect((await put(options[0]!)).status).toBe(200);
+  } finally {
+    await running.stop();
+  }
+});
