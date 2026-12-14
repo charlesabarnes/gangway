@@ -1,7 +1,7 @@
+import { BlockList, isIP } from "node:net";
 import type { Hono } from "hono";
 import { HostRegisterSchema } from "@gangway/shared/hosts-api";
 import { HOME_ORG_ID } from "../../db/repos/orgs.ts";
-import { parseDockerHost } from "../../docker/parse.ts";
 import { conflict, notFound, unprocessable } from "../../errors.ts";
 import type { AppEnv } from "../env.ts";
 import { readJson } from "../problem.ts";
@@ -37,22 +37,53 @@ function ownedBy(d: HostRouteDeps, orgId: string, rawHostId: string) {
   return host;
 }
 
-function overSsh(dockerHost: string): boolean {
+const LOCAL = new BlockList();
+LOCAL.addSubnet("127.0.0.0", 8);
+LOCAL.addSubnet("0.0.0.0", 8);
+LOCAL.addSubnet("169.254.0.0", 16);
+LOCAL.addAddress("::1", "ipv6");
+LOCAL.addAddress("::", "ipv6");
+LOCAL.addSubnet("fe80::", 10, "ipv6");
+
+function sshAddress(dockerHost: string): string | null {
   try {
-    return parseDockerHost(dockerHost).protocol === "ssh";
+    const u = new URL(dockerHost);
+    return u.protocol === "ssh:" ? u.hostname.replace(/^\[|\]$/g, "") : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
-function ownRequest(body: unknown, orgId: string) {
+function elsewhere(address: string, taken: ReadonlySet<string>): boolean {
+  const v = isIP(address);
+  if (v === 6 && /^(::ffff:|64:ff9b:)/i.test(address)) {
+    return false;
+  }
+  return v !== 0 && !LOCAL.check(address, v === 6 ? "ipv6" : "ipv4") && !taken.has(address);
+}
+
+function addressesOf(h: { dockerHost: string; upstream: { address: string } }): string[] {
+  const ssh = sshAddress(h.dockerHost);
+  return ssh === null ? [h.upstream.address] : [ssh, h.upstream.address];
+}
+
+function ownRequest(d: HostRouteDeps, body: unknown, orgId: string) {
   const req = HostRegisterSchema.parse(body);
   if (req.orgId !== null && req.orgId !== orgId) {
     throw unprocessable("the org comes from the path; leave orgId out", { orgId: req.orgId });
   }
-  if (!overSsh(req.dockerHost)) {
-    throw unprocessable("an org's own host is reached over ssh: dockerHost must be ssh://", {
-      field: "dockerHost",
+  const ssh = sshAddress(req.dockerHost);
+  const others = d.hosts.list().filter((h) => h.orgId !== orgId);
+  const taken = new Set(others.flatMap(addressesOf));
+  if (ssh === null || !elsewhere(ssh, taken) || !elsewhere(req.upstream.address, taken)) {
+    throw unprocessable(
+      "an org's own host is another machine: dockerHost must be ssh:// to an IP address, and it and upstream.address must not be local to this server or used by a host that is not this org's",
+      { field: "dockerHost" },
+    );
+  }
+  if (req.upstream.proxy !== null) {
+    throw unprocessable("an org's own host is dialled directly: leave upstream.proxy out", {
+      field: "upstream.proxy",
     });
   }
   return { ...req, orgId };
@@ -68,11 +99,12 @@ export function operatorHostRoutes(api: Hono<AppEnv>, d: HostRouteDeps): void {
   api.put(PATH, requirePermission("instance.orgs"), async (c) => {
     const org = orgOf(d, c.req.param("id"));
     const hostId = hostIdOf(c.req.param("hostId"));
-    const req = ownRequest(await readJson(c), org.id);
+    const body = await readJson(c);
     const before = d.hosts.get(hostId);
     if (before && (before.orgId !== org.id || before.managedBy === "config")) {
       throw conflict(`host id "${hostId}" is taken by a host that is not this org's`, { hostId });
     }
+    const req = ownRequest(d, body, org.id);
     const { host, created } = registerHost(d, c.get("actor"), hostId, req);
     return c.json({ host }, created ? 201 : 200);
   });

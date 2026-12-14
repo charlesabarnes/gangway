@@ -116,6 +116,16 @@ test("the org comes from the path and the host is reached over ssh only", async 
   expect(await put(pool({ dockerHost: "/var/run/docker.sock" }))).toBe(422);
   expect(await put(pool({ dockerHost: "tcp://10.0.0.5:2375" }))).toBe(422);
   expect(await put(pool({ dockerHost: "not a url" }))).toBe(422);
+  const at = (ssh: string, address: string, proxy?: string) =>
+    put(pool({ dockerHost: `ssh://gangway@${ssh}`, upstream: { address, proxy, dial: "direct" } }));
+  for (const local of ["127.0.0.1", "127.9.9.9", "0.0.0.0", "169.254.169.254", "[::1]"]) {
+    expect(await at(local, "10.0.0.5")).toBe(422);
+  }
+  expect(await at("10.0.0.5", "127.0.0.1")).toBe(422);
+  expect(await at("10.0.0.5", "::ffff:127.0.0.1")).toBe(422);
+  expect(await at("localhost", "10.0.0.5")).toBe(422);
+  expect(await at("pool.example.com", "10.0.0.5")).toBe(422);
+  expect(await at("10.0.0.5", "10.0.0.5", "socks5://10.0.0.7:1080")).toBe(422);
   expect(await put(pool({ orgId: acme }))).toBe(201);
   expect(await statusOf(operator("/v1/operator/orgs/nope/hosts"))).toBe(404);
   const bad = operator(`/v1/operator/orgs/${acme}/hosts/Bad.Id`, json("PUT", pool()));
@@ -127,6 +137,10 @@ test("an operator token cannot touch a shared host or a config host", async () =
   const shared = pool({ name: "shared-1", dockerHost: "ssh://gangway@10.0.0.9" });
   expect(await statusOf(home("/v1/hosts/shared-1", json("PUT", shared)))).toBe(201);
   const base = `/v1/operator/orgs/${acme}/hosts`;
+  const twin = pool({ name: "twin", dockerHost: "ssh://gangway@10.0.0.9" });
+  expect(await statusOf(operator(`${base}/twin`, json("PUT", twin)))).toBe(422);
+  const near = pool({ name: "near", upstream: { address: "10.0.0.9" } });
+  expect(await statusOf(operator(`${base}/near`, json("PUT", near)))).toBe(422);
   for (const id of ["shared-1", "local"]) {
     expect(await statusOf(operator(`${base}/${id}`, json("PUT", pool())))).toBe(409);
     expect(await statusOf(operator(`${base}/${id}/drain`, { method: "POST" }))).toBe(404);
