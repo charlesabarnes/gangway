@@ -8,6 +8,7 @@ const FREE: OrgOverview = {
   limits: { maxSites: 3, storageBytes: 250_000_000, containers: false },
   usage: { sites: 1, apps: 0, awake: 0, storageBytes: 12_500_000, members: 2, buildMinutes: 0 },
   billingUrl: 'https://cloud.gangway.sh/billing',
+  billing: false,
 };
 const MEMBERS: OrgMember[] = [
   {

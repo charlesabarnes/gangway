@@ -10,6 +10,7 @@ import { artifactRoutes } from "../app/routes/artifacts.ts";
 import { auditRoutes } from "../app/routes/audit.ts";
 import { operatorRoutes } from "../app/routes/operator.ts";
 import { orgRoutes, usageOf, type OrgRouteDeps } from "../app/routes/org.ts";
+import { orgBillingRoutes } from "../app/routes/org-billing.ts";
 import { inviteAcceptRoute, orgMemberRoutes } from "../app/routes/org-members.ts";
 import { authRoutes } from "../app/routes/auth.ts";
 import { domainRoutes } from "../app/routes/domains.ts";
@@ -29,6 +30,7 @@ import { tokenRoutes } from "../app/routes/tokens.ts";
 import { updateRoutes } from "../app/routes/updates.ts";
 import { userRoutes } from "../app/routes/users.ts";
 import type { Passwords } from "../auth/password.ts";
+import { Billing } from "../billing/provider.ts";
 import type { GitHubApp } from "../forge/github/app.ts";
 import { ManifestStates } from "../forge/github/manifest.ts";
 import { safePath, type PreviewGate } from "../net/gate.ts";
@@ -52,6 +54,8 @@ import { acrossOrgs } from "../tenancy/scope.ts";
 export type ApiRouteDeps = Pick<
   Core,
   | "db"
+  | "config"
+  | "logger"
   | "repos"
   | "bus"
   | "audit"
@@ -88,7 +92,15 @@ function deployHostDeps(d: ApiRouteDeps): DeployHostDeps {
   };
 }
 
-function orgRouteDeps({ ctx, repos, settings }: ApiRouteDeps): OrgRouteDeps {
+function billingFor({ config, settings, logger }: ApiRouteDeps): Billing {
+  return new Billing({
+    api: () => settings.get(SETTINGS.billingApi),
+    token: () => config.billingToken ?? "",
+    logger: logger.child({ mod: "billing" }),
+  });
+}
+
+function orgRouteDeps({ ctx, repos, settings }: ApiRouteDeps, billing: Billing): OrgRouteDeps {
   return {
     orgs: repos.orgs,
     users: repos.users,
@@ -96,7 +108,20 @@ function orgRouteDeps({ ctx, repos, settings }: ApiRouteDeps): OrgRouteDeps {
     bytesUsed: (orgId) => repos.previews.bytesUsed(orgId),
     buildMsUsed: (orgId) => repos.builds.usedThisMonth(orgId),
     billingUrl: () => settings.get(SETTINGS.billingUrl),
+    billingOn: () => billing.on,
   };
+}
+
+function billingRoutes(api: Hono<AppEnv>, d: ApiRouteDeps, billing: Billing): void {
+  const { repos, identity } = d;
+  orgBillingRoutes(api, {
+    billing,
+    subjectOf: (userId) => {
+      const issuer = identity.sso.issuer();
+      return issuer === null ? undefined : repos.userIdentities.subjectFor(userId, issuer);
+    },
+    appOrigin: () => d.origin("app"),
+  });
 }
 
 export function v1Routes(api: Hono<AppEnv>, d: ApiRouteDeps): void {
@@ -114,7 +139,8 @@ export function v1Routes(api: Hono<AppEnv>, d: ApiRouteDeps): void {
   addonRoutes(api, new DataBrowser(ctx));
   auditRoutes(api, repos.audit);
   peopleRoutes(api, identity);
-  const orgDeps = orgRouteDeps(d);
+  const billing = billingFor(d);
+  const orgDeps = orgRouteDeps(d, billing);
   operatorRoutes(api, {
     ...repos,
     db: d.db,
@@ -128,6 +154,7 @@ export function v1Routes(api: Hono<AppEnv>, d: ApiRouteDeps): void {
     ctx,
   });
   orgRoutes(api, orgDeps);
+  billingRoutes(api, d, billing);
   serverSettingRoutes(api, d);
   projectRoutes(api, {
     projects: repos.projects,

@@ -17,6 +17,7 @@ const ACME: OrgOverview = {
   limits: { maxMembers: 5 },
   usage: { sites: 0, apps: 0, awake: 0, storageBytes: 0, members: 2, buildMinutes: 0 },
   billingUrl: null,
+  billing: false,
 };
 const ROLES: OrgRoleName[] = [
   { id: 'r1', name: 'admin', kind: 'admin' },

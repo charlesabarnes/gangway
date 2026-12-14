@@ -38,6 +38,23 @@ export type OrgOverview = {
     buildMinutes: number;
   };
   billingUrl: string | null;
+  billing: boolean;
+};
+
+export type OrgBillingPlan = {
+  id: string;
+  name: string;
+  price: string;
+  includes: string[];
+  current: boolean;
+};
+
+export type OrgBillingOverview = {
+  plan: { id: string; name: string; paid: boolean };
+  status: 'active' | 'past_due' | null;
+  seats: number | null;
+  usage: string[];
+  plans: OrgBillingPlan[];
 };
 
 export type OrgMember = {

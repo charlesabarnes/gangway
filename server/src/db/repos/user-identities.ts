@@ -28,6 +28,16 @@ export class UserIdentitiesRepo {
     );
   }
 
+  subjectFor(userId: string, issuer: string): string | undefined {
+    const r = this.#db.get(
+      `SELECT subject FROM user_identities
+        WHERE user_id = $userId AND rtrim(issuer, '/') = rtrim($issuer, '/')
+        ORDER BY last_used_at DESC LIMIT 1`,
+      { userId, issuer },
+    ) as { subject: string } | undefined;
+    return r?.subject;
+  }
+
   /** Every member of the org's identities, keyed by user. */
   inOrg(orgId: string): Map<string, { issuer: string; subject: string }[]> {
     const rows = this.#db.query(
