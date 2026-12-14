@@ -1,5 +1,6 @@
-import type { Permission } from "@gangway/shared/permissions";
+import { SCOPE_PERMISSIONS, type Permission } from "@gangway/shared/permissions";
 import { can, type Actor } from "../auth/actor.ts";
+import { OAUTH_SCOPES, type OAuthScope } from "../oauth/scopes.ts";
 
 // Any one of a tool's permissions lets it be called; the first is the one a refusal names.
 export const TOOL_PERMISSIONS = {
@@ -20,6 +21,26 @@ export const TOOL_PERMISSIONS = {
   extend: ["previews.extend", "previews.update", "previews.update_own"],
 } as const satisfies Record<string, readonly Permission[]>;
 export type ToolName = keyof typeof TOOL_PERMISSIONS;
+export function toolScope(tool: ToolName): OAuthScope | null {
+  for (const permission of TOOL_PERMISSIONS[tool]) {
+    const scope = OAUTH_SCOPES.find((s) => SCOPE_PERMISSIONS[s].includes(permission));
+    if (scope !== undefined) {
+      return scope;
+    }
+  }
+  return null;
+}
+
+// ChatGPT reads `securitySchemes` in a tool's `_meta` to learn that the tool needs a sign-in and
+// which scope its consent screen shows; other clients pass over it.
+export function listed<T extends object>(tool: ToolName, spec: T) {
+  const scope = toolScope(tool);
+  return {
+    ...spec,
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: scope === null ? [] : [scope] }] },
+  };
+}
+
 export const REDEPLOY_PERMISSION: Permission = "previews.update";
 export const REDEPLOY_OWN_PERMISSION: Permission = "previews.update_own";
 

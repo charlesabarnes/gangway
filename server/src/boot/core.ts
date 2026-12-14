@@ -65,6 +65,7 @@ export async function openCore(config: Config, logger: Logger): Promise<Opened> 
     domains: repos.domains,
     projects: repos.projects,
     pinned: config.previewDomains,
+    planDomain: (orgId) => repos.orgs.limitsOf(orgId)?.limits.previewDomain,
   });
   const previewDomain = () => domains.defaultDomain();
   // Quick tunnels are for testing: only a local-only install, which has no other way out, shares

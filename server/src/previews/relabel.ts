@@ -3,13 +3,16 @@ import type { PreviewContext } from "./context.ts";
 
 /** Gives a live preview a new name in place: same containers, volumes and secrets. */
 export function relabelPreview(
-  ctx: Pick<PreviewContext, "table" | "logs" | "orgSuffix" | "previews">,
+  ctx: Pick<PreviewContext, "table" | "logs" | "orgSuffix" | "orgLimits" | "previews">,
   previewId: string,
   label: string,
 ): Map<string, string> {
   const preview = ctx.previews.get(previewId);
   if (!preview) {
     throw notFound(`no such preview: ${previewId}`);
+  }
+  if (ctx.orgLimits?.(preview.orgId)?.randomNames === true) {
+    return new Map();
   }
   const primary = ctx.table.forPreview(previewId).find((e) => e.primary);
   if (!primary) {

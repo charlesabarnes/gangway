@@ -36,7 +36,8 @@ const WRITE_TOOLS = [
 type Listed = {
   name: string;
   title?: string;
-  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
+  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; openWorldHint?: boolean };
+  _meta?: { securitySchemes?: { type: string; scopes: string[] }[] };
 };
 type Message = { id?: number; result?: any; error?: any; method?: string };
 
@@ -190,10 +191,43 @@ describe("the mcp surface", () => {
       expect([t.name, reads]).toEqual([t.name, READ_TOOLS.includes(t.name)]);
       expect([t.name, destroys]).toEqual([t.name, WRITE_TOOLS.includes(t.name)]);
       expect([t.name, reads !== destroys]).toEqual([t.name, true]);
-      if (destroys) {
-        expect([t.name, t.annotations?.readOnlyHint]).toEqual([t.name, false]);
+      // Each of the three is said outright: a directory reads a missing hint as its worst case.
+      for (const hint of ["readOnlyHint", "destructiveHint", "openWorldHint"] as const) {
+        expect([t.name, hint, typeof t.annotations?.[hint]]).toEqual([t.name, hint, "boolean"]);
       }
     }
+  });
+
+  test("every tool says it needs a sign-in, and the scope to ask for", async () => {
+    const s = surface();
+    const tools: Listed[] = (await s.messages(await s.modern(1, "tools/list"))).at(-1)!.result
+      .tools;
+    const scopes = Object.fromEntries(
+      tools.map((t) => {
+        expect([t.name, t._meta?.securitySchemes?.map((x) => x.type)]).toEqual([
+          t.name,
+          ["oauth2"],
+        ]);
+        return [t.name, t._meta!.securitySchemes![0]!.scopes.join(" ")];
+      }),
+    );
+    expect(scopes).toEqual({
+      catalog: "read",
+      connect_project: "projects",
+      deploy: "deploy",
+      destroy: "deploy",
+      domains: "deploy",
+      extend: "deploy",
+      logs: "read",
+      project: "projects",
+      secrets: "secrets",
+      set_domains: "deploy",
+      set_secrets: "secrets",
+      set_theme: "themes",
+      share: "deploy",
+      status: "read",
+      theme: "themes",
+    });
   });
 
   test.each([

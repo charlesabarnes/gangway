@@ -14,6 +14,9 @@ export const OrgLimitsSchema = z.strictObject({
   maxMembers: count.optional(),
   containers: z.boolean().optional(),
   buildMinutes: count.optional(),
+  /** gangway picks every preview hostname at random: no word the deployer chose is in the address. */
+  randomNames: z.boolean().optional(),
+  previewDomain: z.string().min(1).max(253).optional(),
 });
 export type OrgLimits = z.infer<typeof OrgLimitsSchema>;
 

@@ -26,120 +26,122 @@ const FROM_KEY = 'mail.from';
           over.
         </p>
       </div>
-      <p class="flex items-center gap-2 text-[15px]" data-testid="email-status">
-        <span
-          class="size-[9px] shrink-0"
-          [class]="configured() ? 'bg-ok' : 'bg-rule'"
-          aria-hidden="true"
-        ></span>
-        @if (configured()) {
-          Sending as <span class="font-mono text-sm">{{ savedFrom() }}</span>
-        } @else if (urlSet()) {
-          Add a From address to start sending.
-        } @else {
-          Not set up
-        }
-      </p>
-      <form class="flex flex-col gap-5" (submit)="$event.preventDefault(); save()">
-        <div class="grid gap-6 sm:grid-cols-2">
-          <label class="gw-label block"
-            >SMTP URL
-            <input
-              [class]="field"
-              name="smtp-url"
-              type="password"
-              autocomplete="off"
-              spellcheck="false"
-              [placeholder]="urlSet() ? 'Saved; type a new one to replace it' : placeholder"
-              [value]="url()"
-              (input)="url.set($any($event.target).value)"
-              [disabled]="!canWrite() || managed(url$) || saving() !== null"
-              data-testid="smtp-url"
-            />
-            <span class="mt-1 block text-xs font-normal tracking-normal text-muted normal-case">
-              smtp:// upgrades with STARTTLS on 587; smtps:// is TLS on 465; https:// posts each
-              message as JSON, with the password as a bearer token.
-              @if (managed(url$)) {
-                Managed by config.
-              }
-            </span>
-          </label>
-          <label class="gw-label block"
-            >From
-            <input
-              [class]="field"
-              name="mail-from"
-              type="text"
-              autocomplete="off"
-              placeholder="gangway <noreply@example.com>"
-              [value]="from()"
-              (input)="from.set($any($event.target).value)"
-              [disabled]="!canWrite() || managed(from$) || saving() !== null"
-              data-testid="mail-from"
-            />
-            <span class="mt-1 block text-xs font-normal tracking-normal text-muted normal-case">
-              An address the relay may send as, on a domain with SPF and DKIM set up.
-              @if (managed(from$)) {
-                Managed by config.
-              }
-            </span>
-          </label>
-        </div>
-        @if (canWrite()) {
-          <div class="flex flex-wrap items-center gap-3">
-            <button
-              appBtn
-              type="submit"
-              [disabled]="saving() !== null || !dirty()"
-              data-testid="save-email"
-            >
-              {{ saving() === url$ ? 'Saving…' : 'Save' }}
-            </button>
-            @if (urlSet() && !managed(url$)) {
+      <div class="flex min-w-0 flex-col gap-5">
+        <p class="flex items-center gap-2 text-[15px]" data-testid="email-status">
+          <span
+            class="size-[9px] shrink-0"
+            [class]="configured() ? 'bg-ok' : 'bg-rule'"
+            aria-hidden="true"
+          ></span>
+          @if (configured()) {
+            Sending as <span class="font-mono text-sm">{{ savedFrom() }}</span>
+          } @else if (urlSet()) {
+            Add a From address to start sending.
+          } @else {
+            Not set up
+          }
+        </p>
+        <form class="flex flex-col gap-5" (submit)="$event.preventDefault(); save()">
+          <div class="grid gap-6 sm:grid-cols-2">
+            <label class="gw-label block"
+              >SMTP URL
+              <input
+                [class]="field"
+                name="smtp-url"
+                type="password"
+                autocomplete="off"
+                spellcheck="false"
+                [placeholder]="urlSet() ? 'Saved; type a new one to replace it' : placeholder"
+                [value]="url()"
+                (input)="url.set($any($event.target).value)"
+                [disabled]="!canWrite() || managed(url$) || saving() !== null"
+                data-testid="smtp-url"
+              />
+              <span class="mt-1 block text-xs font-normal tracking-normal text-muted normal-case">
+                smtp:// upgrades with STARTTLS on 587; smtps:// is TLS on 465; https:// posts each
+                message as JSON, with the password as a bearer token.
+                @if (managed(url$)) {
+                  Managed by config.
+                }
+              </span>
+            </label>
+            <label class="gw-label block"
+              >From
+              <input
+                [class]="field"
+                name="mail-from"
+                type="text"
+                autocomplete="off"
+                placeholder="gangway <noreply@example.com>"
+                [value]="from()"
+                (input)="from.set($any($event.target).value)"
+                [disabled]="!canWrite() || managed(from$) || saving() !== null"
+                data-testid="mail-from"
+              />
+              <span class="mt-1 block text-xs font-normal tracking-normal text-muted normal-case">
+                An address the relay may send as, on a domain with SPF and DKIM set up.
+                @if (managed(from$)) {
+                  Managed by config.
+                }
+              </span>
+            </label>
+          </div>
+          @if (canWrite()) {
+            <div class="flex flex-wrap items-center gap-3">
               <button
                 appBtn
-                variant="ghost"
-                type="button"
-                [disabled]="saving() !== null"
-                (click)="remove()"
-                data-testid="remove-email"
+                type="submit"
+                [disabled]="saving() !== null || !dirty()"
+                data-testid="save-email"
               >
-                Stop sending email
+                {{ saving() === url$ ? 'Saving…' : 'Save' }}
               </button>
-            }
-          </div>
-        }
-      </form>
-      @if (canWrite() && configured()) {
-        <form
-          class="flex flex-wrap items-end gap-4"
-          (submit)="$event.preventDefault(); test()"
-          data-testid="email-test"
-        >
-          <label class="gw-label min-w-72 flex-1"
-            >Send a test email to
-            <input
-              [class]="field"
-              name="test-to"
-              type="email"
-              [value]="testTo()"
-              (input)="testTo.set($any($event.target).value)"
-              data-testid="test-to"
-          /></label>
-          <button
-            appBtn
-            variant="ghost"
-            type="submit"
-            [disabled]="testing() || !testTo().includes('@')"
-            data-testid="send-test"
-          >
-            {{ testing() ? 'Sending…' : 'Send test' }}
-          </button>
+              @if (urlSet() && !managed(url$)) {
+                <button
+                  appBtn
+                  variant="ghost"
+                  type="button"
+                  [disabled]="saving() !== null"
+                  (click)="remove()"
+                  data-testid="remove-email"
+                >
+                  Stop sending email
+                </button>
+              }
+            </div>
+          }
         </form>
-        @if (testError(); as e) {
-          <p class="text-sm text-danger" role="alert" data-testid="test-error">{{ e }}</p>
+        @if (canWrite() && configured()) {
+          <form
+            class="flex flex-wrap items-end gap-4"
+            (submit)="$event.preventDefault(); test()"
+            data-testid="email-test"
+          >
+            <label class="gw-label min-w-72 flex-1"
+              >Send a test email to
+              <input
+                [class]="field"
+                name="test-to"
+                type="email"
+                [value]="testTo()"
+                (input)="testTo.set($any($event.target).value)"
+                data-testid="test-to"
+            /></label>
+            <button
+              appBtn
+              variant="ghost"
+              type="submit"
+              [disabled]="testing() || !testTo().includes('@')"
+              data-testid="send-test"
+            >
+              {{ testing() ? 'Sending…' : 'Send test' }}
+            </button>
+          </form>
+          @if (testError(); as e) {
+            <p class="text-sm text-danger" role="alert" data-testid="test-error">{{ e }}</p>
+          }
         }
-      }
+      </div>
     </div>
   `,
 })

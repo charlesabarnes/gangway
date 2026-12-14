@@ -68,7 +68,7 @@ export const DOMAINS_TOOL = {
   description:
     "The domain a preview, a project or the whole server is named under, the domains available to it, and the user's claimed domains with their status and the DNS records each still needs. Changes nothing.",
   inputSchema: plain(DomainsArgs),
-  annotations: { readOnlyHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
 };
 
 export const SET_DOMAINS_TOOL = {

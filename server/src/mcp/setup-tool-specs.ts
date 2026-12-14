@@ -54,7 +54,7 @@ export const PROJECT_TOOL = {
   description:
     "Whether a GitHub repository is connected to gangway and, when it is, its project, the branch it deploys and the GitHub Actions workflow files gangway would generate for it. It reads gangway's record only, not the repository. Changes nothing. Needs the projects scope.",
   inputSchema: plain(ProjectLookupArgs),
-  annotations: { readOnlyHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
 };
 
 export const CONNECT_PROJECT_TOOL = {
@@ -136,7 +136,7 @@ export const THEME_TOOL = {
   description:
     "The server's artifact themes. With no id: each theme's id and name, and the tokens, fonts and style choices a theme may set. With an id: that theme as stored (tokens, fonts, style, whether it has a logo). Changes nothing. Needs the themes scope.",
   inputSchema: plain(ThemeLookupArgs),
-  annotations: { readOnlyHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
 };
 
 export const SET_THEME_TOOL = {
@@ -211,7 +211,7 @@ export const SECRETS_TOOL = {
   description:
     "The names and levels of the secrets set on one preview, a project or the whole server. Values are never shown. Changes nothing. Needs the secrets scope, narrowed to the previews, projects or org the user chose.",
   inputSchema: plain(SecretNamesArgs),
-  annotations: { readOnlyHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
 };
 
 export const SET_SECRETS_TOOL = {
