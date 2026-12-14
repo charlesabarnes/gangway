@@ -50,8 +50,10 @@ export function checkStillThere(hosts: readonly Host[], chosen: Host): void {
 export const containersOn = (previews: readonly Preview[]) =>
   previews.filter((p) => !servedByGangway(p)).length;
 
-export const usableBy = (h: Host, orgId: string | undefined) =>
-  h.orgId === null || h.orgId === orgId;
+export function usableBy(h: Host, orgId: string | undefined, all: readonly Host[]): boolean {
+  const own = orgId !== undefined && all.some((x) => x.orgId === orgId);
+  return own ? h.orgId === orgId : h.orgId === null;
+}
 
 const freeBytes = (h: Host, load: HostLoad) =>
   h.capacity.memoryBytes === null ? null : h.capacity.memoryBytes - load.awakeBytes;
@@ -79,7 +81,7 @@ export function place(
   loads: ReadonlyMap<string, HostLoad> = new Map(),
 ): Host {
   const capable = hosts.filter(
-    (h) => usableBy(h, req.orgId) && h.capabilities.includes(req.capability),
+    (h) => usableBy(h, req.orgId, hosts) && h.capabilities.includes(req.capability),
   );
 
   if (req.hostId !== undefined) {
@@ -106,13 +108,12 @@ export function place(
   return chosen;
 }
 
-// A host with room, the org's own first, then a ready one, then the most memory free.
+// A host with room, then a ready one, then the most memory free.
 function rank(a: Host, b: Host, loads: ReadonlyMap<string, HostLoad>, bytes: number): number {
   const la = loads.get(a.id) ?? IDLE;
   const lb = loads.get(b.id) ?? IDLE;
   const keys = (h: Host, l: HostLoad) => [
     roomFor(h, l, bytes) ? 0 : 1,
-    h.orgId === null ? 1 : 0,
     h.state === "ready" ? 0 : 1,
     -(freeBytes(h, l) ?? Number.MAX_SAFE_INTEGER),
   ];

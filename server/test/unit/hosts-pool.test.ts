@@ -264,7 +264,20 @@ describe("placement across orgs", () => {
     ...o,
   });
 
-  test("an org's own host comes first, then a shared one; another org's never", () => {
+  test("an org with a host of its own never lands on a shared one", () => {
+    const full = { capacity: { maxPreviews: 1, memoryBytes: null } };
+    const hosts = [host("shared"), host("a-own", { orgId: "a", ...full })];
+    const loads = new Map([["a-own", { previews: 1, awakeBytes: 0 }]]);
+    expect(place({ capability: "preview", orgId: "a" }, hosts, loads).id).toBe("a-own");
+    const away = [host("shared"), host("a-own", { orgId: "a", draining: true })];
+    expect(() => place({ capability: "preview", orgId: "a" }, away)).toThrow(/no reachable host/);
+    expect(() => place({ capability: "preview", orgId: "a", hostId: "shared" }, hosts)).toThrow(
+      /does not exist/,
+    );
+    expect(place({ capability: "preview", orgId: "c", hostId: "shared" }, hosts).id).toBe("shared");
+  });
+
+  test("an org's own host takes its previews; another org's never does", () => {
     const hosts = [host("shared"), host("a-own", { orgId: "a" }), host("b-own", { orgId: "b" })];
     expect(place({ capability: "preview", orgId: "a" }, hosts).id).toBe("a-own");
     expect(place({ capability: "preview", orgId: "c" }, hosts).id).toBe("shared");
