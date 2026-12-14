@@ -52,7 +52,7 @@ export function surfaceRoutes(api: Hono<AppEnv>, d: SurfacesDeps): void {
     reenableUi: `curl -X PUT ${d.apiOrigin()}/v1/surfaces -H "Authorization: Bearer <admin token>" -H "content-type: application/json" -d '{"ui":true}'`,
   });
 
-  api.get("/capabilities", requirePermission("previews.read"), (c) =>
+  api.get("/capabilities", requirePermission("previews.read", "instance.orgs"), (c) =>
     c.json({
       surfaces: {
         ui: d.settings.get(SETTINGS.surfacesUi),

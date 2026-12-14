@@ -4,7 +4,7 @@ import { guideMarkdown } from "@gangway/shared/artifact/index";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { McpSurface } from "../../src/app/mcp-surface.ts";
-import { staticTokenVerifier } from "../../src/auth/actor.ts";
+import { staticTokenVerifier, tokenActor } from "../../src/auth/actor.ts";
 import { artifactPrompt, INSTRUCTIONS } from "../../src/mcp/guide.ts";
 import { resolvePreview } from "../../src/mcp/resolve.ts";
 import { PUSH_WORKFLOW_PATH_IN_REPO, WORKFLOW_PATH_IN_REPO } from "../../src/projects/workflow.ts";
@@ -134,6 +134,26 @@ describe("the mcp surface", () => {
     expect((await s.call({ method: "GET" })).status).toBe(405);
     expect((await s.call({ method: "DELETE" })).status).toBe(405);
     expect((await s.call({ path: "/v1/previews", method: "GET" })).status).toBe(404);
+  });
+
+  test("a token with the operator scope is refused before any tool is reached", async () => {
+    const s = setupTools();
+    const mcp = new McpSurface({
+      tools: s.tools,
+      verifyToken: () => tokenActor("t-operator", ["operator"], HOME_ORG_ID),
+      logger: silentLogger(),
+    });
+    const res = await mcp.handler()(
+      new Request("https://mcp.preview.localhost:8443/", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${TOKEN}` },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      }),
+      { clientIp: "203.0.113.9" },
+    );
+    expect(res.status).toBe(403);
+    expect(await res.text()).toContain("operator");
+    expect(mcp.open).toBe(0);
   });
 
   test("2026-07-28: tools/list names the fifteen tools; tools/call deploys and answers", async () => {

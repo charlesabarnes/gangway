@@ -179,7 +179,17 @@
   ],
   "previewIconColors": ["navy", "blue", "teal", "green", "yellow", "red", "violet", "gray"],
   "logStreams": ["system", "build", "seed", "stdout", "stderr"],
-  "scopes": ["read", "deploy", "update", "artifacts", "projects", "themes", "secrets", "admin"],
+  "scopes": [
+    "read",
+    "deploy",
+    "update",
+    "artifacts",
+    "projects",
+    "themes",
+    "secrets",
+    "operator",
+    "admin"
+  ],
   "streamEventTypes": [
     "preview.created",
     "preview.adopted",
@@ -264,6 +274,7 @@
     "projects": ["previews.read", "repos.manage", "repos.domains"],
     "themes": ["artifacts.manage"],
     "secrets": ["previews.secrets"],
+    "operator": ["instance.orgs", "audit.read"],
     "admin": [
       "previews.read",
       "previews.read_own",

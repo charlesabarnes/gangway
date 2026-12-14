@@ -306,6 +306,7 @@ describe('the /v1 wire contract', () => {
       'projects',
       'themes',
       'secrets',
+      'operator',
       'admin',
     ];
     expect([...PREVIEW_STATES]).toEqual(contract.previewStates);

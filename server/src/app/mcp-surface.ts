@@ -49,6 +49,7 @@ const STEP_UP_SCOPES: Record<Scope, string> = {
   projects: "read deploy projects",
   themes: "read deploy themes",
   secrets: "read deploy secrets",
+  operator: "operator",
   admin: "admin",
 };
 
@@ -211,6 +212,12 @@ export class McpSurface {
     const actor = presented ? await this.#d.verifyToken(presented) : null;
     if (!actor) {
       return problemResponse(c, unauthorized(), { "www-authenticate": this.#challenge() });
+    }
+    if (actor.kind === "token" && actor.scopes.includes("operator")) {
+      return problemResponse(
+        c,
+        forbidden('a token with the "operator" scope is not accepted on the MCP surface'),
+      );
     }
     untimed(req);
     const missing = await this.#stepUp(req, actor);

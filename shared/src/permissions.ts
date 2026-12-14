@@ -221,6 +221,7 @@ export const SCOPES = [
   "projects",
   "themes",
   "secrets",
+  "operator",
   "admin",
 ] as const;
 export type Scope = (typeof SCOPES)[number];
@@ -258,6 +259,7 @@ export const SCOPE_PERMISSIONS: Record<Scope, readonly Permission[]> = {
   // Write-only: set and unset secrets, list their names; values are never shown. Narrowed by
   // the credential's secret targets, which may add repos.secrets (see targetPermissions).
   secrets: ["previews.secrets"],
+  operator: ["instance.orgs", "audit.read"],
   admin: ALL_PERMISSIONS,
 };
 

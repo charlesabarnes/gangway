@@ -201,7 +201,15 @@ export const PERMISSIONS = [
 export type Permission = (typeof PERMISSIONS)[number];
 
 export type Scope =
-  'read' | 'deploy' | 'update' | 'artifacts' | 'projects' | 'themes' | 'secrets' | 'admin';
+  | 'read'
+  | 'deploy'
+  | 'update'
+  | 'artifacts'
+  | 'projects'
+  | 'themes'
+  | 'secrets'
+  | 'operator'
+  | 'admin';
 export const SCOPES: readonly Scope[] = [
   'read',
   'deploy',
@@ -210,6 +218,7 @@ export const SCOPES: readonly Scope[] = [
   'projects',
   'themes',
   'secrets',
+  'operator',
   'admin',
 ];
 
@@ -245,6 +254,7 @@ export const SCOPE_PERMISSIONS: Record<Scope, readonly Permission[]> = {
   projects: ['previews.read', 'repos.manage', 'repos.domains'],
   themes: ['artifacts.manage'],
   secrets: ['previews.secrets'],
+  operator: ['instance.orgs', 'audit.read'],
   admin: PERMISSIONS,
 };
 
