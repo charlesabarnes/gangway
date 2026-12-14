@@ -192,6 +192,8 @@ export class Builders {
       "SETUID",
       "--cap-add",
       "SETGID",
+      "--security-opt",
+      "seccomp=unconfined",
       "--pids-limit",
       String(BUILDER_PIDS),
       ...(memory > 0 ? ["--memory", String(memory)] : []),
