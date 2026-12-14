@@ -22,16 +22,39 @@ describe("ssh host trust", () => {
         `10.0.0.5 ssh-ed25519 ${KEY}`,
         `[10.0.0.6]:2222,pool.example ssh-ed25519 ${OTHER} note`,
         `|1|hashed|entry ssh-ed25519 ${KEY}`,
-        `@revoked 10.0.0.7 ssh-ed25519 ${KEY}`,
+        `@revoked 10.0.0.7 ssh-ed25519 ${Buffer.from("an old key").toString("base64")}`,
       ].join("\n"),
     );
-    expect([...knownKeys("10.0.0.5", 22, file)]).toEqual([KEY]);
-    expect([...knownKeys("10.0.0.6", 2222, file)]).toEqual([OTHER]);
+    expect([...knownKeys("10.0.0.5", 22, file).keys()]).toEqual([KEY]);
+    expect([...knownKeys("10.0.0.6", 2222, file).keys()]).toEqual([OTHER]);
     expect(knownKeys("10.0.0.6", 22, file).size).toBe(0);
     expect(knownKeys("10.0.0.7", 22, file).size).toBe(0);
     const trust = sshTrust("10.0.0.5", 22, file);
     expect(trust.hostVerifier(Buffer.from("the host key"))).toBe(true);
     expect(trust.hostVerifier(Buffer.from("another key"))).toBe(false);
+  });
+
+  test("a revoked key is refused even where a plain line still lists it", () => {
+    const file = hostsFile(
+      [
+        `10.0.0.5 ssh-ed25519 ${KEY}`,
+        `@revoked * ssh-ed25519 ${KEY}`,
+        `10.0.0.5 ssh-rsa ${OTHER}`,
+      ].join("\n"),
+    );
+    const trust = sshTrust("10.0.0.5", 22, file);
+    expect(trust.hostVerifier(Buffer.from("the host key"))).toBe(false);
+    expect(trust.hostVerifier(Buffer.from("another key"))).toBe(true);
+  });
+
+  test("the host is asked only for the kinds of key that are trusted for it", () => {
+    const rsa = sshTrust("10.0.0.5", 22, hostsFile(`10.0.0.5 ssh-rsa ${KEY}`));
+    expect(rsa.algorithms).toEqual({ serverHostKey: ["rsa-sha2-512", "rsa-sha2-256"] });
+    const both = hostsFile(`10.0.0.5 ssh-ed25519 ${KEY}\n10.0.0.5 ecdsa-sha2-nistp256 ${OTHER}`);
+    expect(sshTrust("10.0.0.5", 22, both).algorithms).toEqual({
+      serverHostKey: ["ssh-ed25519", "ecdsa-sha2-nistp256"],
+    });
+    expect(sshTrust("10.0.0.9", 22, both).algorithms).toBeUndefined();
   });
 
   test("with no known_hosts file every host key is refused", () => {
