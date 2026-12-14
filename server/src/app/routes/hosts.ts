@@ -6,6 +6,7 @@ import {
   type HostRegisterRequest,
 } from "@gangway/shared/hosts-api";
 import type { AuditSink } from "../../audit/audit.ts";
+import type { Actor } from "../../auth/actor.ts";
 import type { HostsRepo } from "../../db/repos/hosts.ts";
 import type { OrgsRepo } from "../../db/repos/orgs.ts";
 import type { PreviewsRepo } from "../../db/repos/previews.ts";
@@ -34,7 +35,7 @@ const withoutLogin = (s: string) => {
   );
 };
 
-const toWire = (h: Host) => ({
+export const toWire = (h: Host) => ({
   ...h,
   dockerHost: withoutLogin(h.dockerHost),
   upstream: { ...h.upstream, proxy: h.upstream.proxy && withoutLogin(h.upstream.proxy) },
@@ -42,7 +43,7 @@ const toWire = (h: Host) => ({
 
 const moves = (h: Host, req: HostRegisterRequest) => endpointOf(h) !== endpointOf(req);
 
-const idOf = (raw: string) => {
+export const hostIdOf = (raw: string) => {
   const id = HostIdSchema.safeParse(raw);
   if (!id.success) {
     throw badRequest(`bad host id: ${raw}`);
@@ -50,83 +51,91 @@ const idOf = (raw: string) => {
   return id.data;
 };
 
-export function hostRoutes(api: Hono<AppEnv>, d: HostRouteDeps): void {
-  const { hosts } = d;
+const inService = (d: HostRouteDeps, id: string) => {
+  const h = d.hosts.list().find((x) => x.id === id);
+  if (!h) {
+    throw notFound(`no such host: ${id}`);
+  }
+  return h;
+};
 
+const runningOn = (d: HostRouteDeps, id: string) =>
+  containersOn(acrossOrgs(() => d.previews.list({ hostId: id })));
+
+export function registerHost(d: HostRouteDeps, actor: Actor, id: string, req: HostRegisterRequest) {
+  const { hosts } = d;
+  const before = hosts.get(id);
+  if (before?.managedBy === "config" && hosts.list().some((h) => h.id === id)) {
+    throw conflict(`host "${id}" is named in the config file; change it there`, { hostId: id });
+  }
+  if (req.orgId !== null && !d.orgs.get(req.orgId)) {
+    throw unprocessable(`no such org: ${req.orgId}`, { orgId: req.orgId });
+  }
+  if (before && moves(before, req) && runningOn(d, id) > 0) {
+    throw conflict(
+      `host "${id}" still runs previews; drain it and wait before changing where it is or whose`,
+      { hostId: id },
+    );
+  }
+  const clash = hosts.named(req.name);
+  if (clash && clash.id !== id) {
+    throw conflict(`host "${clash.id}" already has the name ${req.name}`, { hostId: clash.id });
+  }
+  const host = hosts.upsert({ id, ...req, managedBy: "api" });
+  d.audit.record(actor, "host.registered", id, {
+    old: before ? toWire(before) : null,
+    new: toWire(host),
+  });
+  return { host: toWire(host), created: !before };
+}
+
+export function drainHost(d: HostRouteDeps, actor: Actor, id: string, draining: boolean) {
+  inService(d, id);
+  d.hosts.setDraining(id, draining);
+  d.audit.record(actor, draining ? "host.drained" : "host.undrained", id);
+  const host = toWire(inService(d, id));
+  return draining ? { host, previews: runningOn(d, id) } : { host };
+}
+
+export function removeHost(d: HostRouteDeps, actor: Actor, id: string): void {
+  const host = inService(d, id);
+  if (host.managedBy === "config") {
+    throw conflict(`host "${id}" is named in the config file; remove it there`, { hostId: id });
+  }
+  const running = runningOn(d, id);
+  if (running > 0) {
+    throw conflict(`host "${id}" still runs ${running} preview(s); drain it and wait`, {
+      hostId: id,
+      previews: running,
+    });
+  }
+  d.hosts.remove(id);
+  d.audit.record(actor, "host.removed", id, { old: toWire(host) });
+}
+
+export function hostRoutes(api: Hono<AppEnv>, d: HostRouteDeps): void {
   api.get("/hosts", requirePermission("hosts.read"), (c) =>
-    c.json({ hosts: hosts.list().map(toWire) }),
+    c.json({ hosts: d.hosts.list().map(toWire) }),
   );
 
-  const inService = (id: string) => {
-    const h = hosts.list().find((x) => x.id === id);
-    if (!h) {
-      throw notFound(`no such host: ${id}`);
-    }
-    return h;
-  };
-
-  const runningOn = (id: string) => containersOn(acrossOrgs(() => d.previews.list({ hostId: id })));
-
   api.put("/hosts/:id", requirePermission("hosts.manage"), async (c) => {
-    const id = idOf(c.req.param("id"));
+    const id = hostIdOf(c.req.param("id"));
     const req = HostRegisterSchema.parse(await readJson(c));
-    const before = hosts.get(id);
-    if (before?.managedBy === "config" && hosts.list().some((h) => h.id === id)) {
-      throw conflict(`host "${id}" is named in the config file; change it there`, { hostId: id });
-    }
-    if (req.orgId !== null && !d.orgs.get(req.orgId)) {
-      throw unprocessable(`no such org: ${req.orgId}`, { orgId: req.orgId });
-    }
-    if (before && moves(before, req) && runningOn(id) > 0) {
-      throw conflict(
-        `host "${id}" still runs previews; drain it and wait before changing where it is or whose`,
-        { hostId: id },
-      );
-    }
-    const clash = hosts.named(req.name);
-    if (clash && clash.id !== id) {
-      throw conflict(`host "${clash.id}" already has the name ${req.name}`, { hostId: clash.id });
-    }
-    const host = hosts.upsert({ id, ...req, managedBy: "api" });
-    d.audit.record(c.get("actor"), "host.registered", id, {
-      old: before ? toWire(before) : null,
-      new: toWire(host),
-    });
-    return c.json({ host: toWire(host) }, before ? 200 : 201);
+    const { host, created } = registerHost(d, c.get("actor"), id, req);
+    return c.json({ host }, created ? 201 : 200);
   });
 
-  api.post("/hosts/:id/drain", requirePermission("hosts.manage"), (c) => {
-    const id = idOf(c.req.param("id"));
-    inService(id);
-    hosts.setDraining(id, true);
-    d.audit.record(c.get("actor"), "host.drained", id);
-    return c.json({ host: toWire(inService(id)), previews: runningOn(id) });
-  });
+  api.post("/hosts/:id/drain", requirePermission("hosts.manage"), (c) =>
+    c.json(drainHost(d, c.get("actor"), hostIdOf(c.req.param("id")), true)),
+  );
 
-  api.delete("/hosts/:id/drain", requirePermission("hosts.manage"), (c) => {
-    const id = idOf(c.req.param("id"));
-    inService(id);
-    hosts.setDraining(id, false);
-    d.audit.record(c.get("actor"), "host.undrained", id);
-    return c.json({ host: toWire(inService(id)) });
-  });
+  api.delete("/hosts/:id/drain", requirePermission("hosts.manage"), (c) =>
+    c.json(drainHost(d, c.get("actor"), hostIdOf(c.req.param("id")), false)),
+  );
 
   // Refused while a preview still runs there; the autoscaler drains first, then waits for none.
   api.delete("/hosts/:id", requirePermission("hosts.manage"), (c) => {
-    const id = idOf(c.req.param("id"));
-    const host = inService(id);
-    if (host.managedBy === "config") {
-      throw conflict(`host "${id}" is named in the config file; remove it there`, { hostId: id });
-    }
-    const running = runningOn(id);
-    if (running > 0) {
-      throw conflict(`host "${id}" still runs ${running} preview(s); drain it and wait`, {
-        hostId: id,
-        previews: running,
-      });
-    }
-    hosts.remove(id);
-    d.audit.record(c.get("actor"), "host.removed", id, { old: toWire(host) });
+    removeHost(d, c.get("actor"), hostIdOf(c.req.param("id")));
     return c.body(null, 204);
   });
 }
