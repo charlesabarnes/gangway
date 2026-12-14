@@ -80,6 +80,7 @@ describe("org builders", () => {
     expect(after("--network")).toBe(NAME);
     expect(after("--cap-drop")).toBe("ALL");
     expect(after("--memory")).toBe(String(2 ** 30));
+    expect(after("--security-opt")).toBe("seccomp=unconfined");
     expect(run).toContain("gangway.org=01ORGA");
     expect(run).not.toContain("--privileged");
     expect(run.at(-1)).toBe("--oci-worker-no-process-sandbox");
