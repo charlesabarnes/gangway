@@ -113,6 +113,11 @@ export class Uploads {
     return { id, url: this.#url(id), expiresAt: slot.expiresAt, maxBytes: this.#maxBytes };
   }
 
+  waiting(id: string): boolean {
+    const slot = this.#slots.get(id);
+    return slot?.state === "waiting" && slot.expiresAt > this.#now();
+  }
+
   async receive(
     id: string,
     body: ReadableStream<Uint8Array> | null,

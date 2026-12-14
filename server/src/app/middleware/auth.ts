@@ -2,6 +2,7 @@ import type { Context, MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { can, type Actor, type Permission, type TokenVerifier } from "../../auth/actor.ts";
 import { forbidden, unauthorized } from "../../errors.ts";
+import { untimed } from "../../net/idle.ts";
 import { SUSPENDED } from "../../tenancy/limits.ts";
 import { beforeOrg, withOrg } from "../../tenancy/scope.ts";
 import type { AppEnv } from "../env.ts";
@@ -102,6 +103,9 @@ export function requirePermission(
     const actor = c.get("actor");
     if (![permission, ...alternatives].some((p) => can(actor, p))) {
       return problemResponse(c, forbidden(`requires the "${permission}" permission`));
+    }
+    if (!SAFE.has(c.req.method)) {
+      untimed(c.req.raw);
     }
     return next();
   };

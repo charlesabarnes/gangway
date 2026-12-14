@@ -15,6 +15,7 @@ import {
 } from "./error-pages.ts";
 import { themed } from "./page-chrome.ts";
 import { isWebSocketUpgrade, keepFromSharedCaches } from "./headers.ts";
+import { untimed } from "./idle.ts";
 import { release, tryAcquire, type Limits } from "./limits.ts";
 import type { RequestRates } from "./rates.ts";
 import { isBodyTooLarge, isTimeout, type Upstream } from "./upstream.ts";
@@ -254,6 +255,7 @@ async function route(req: Request, d: DispatchDeps): Promise<Response> {
 
 async function respond(req: Request, visit: Visit, entry: RouteEntry): Promise<Response> {
   const { d } = visit;
+  untimed(req);
   const mode = d.watermark && wantsMark(req) ? d.watermark.mode(entry) : null;
   const s: Stamp | null =
     d.watermark && mode !== null ? { mode, version: d.watermark.version(entry) } : null;
