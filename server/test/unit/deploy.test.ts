@@ -84,7 +84,9 @@ describe("deploy: the happy path", () => {
     const a = await deploy(ctx, input({ visibility: undefined, name: "Demo App" }));
     expect(a.urls[0]!.url).toMatch(/^https:\/\/demo-app-[a-z0-9]{10}\.preview\.localhost:8443\/$/);
     expect(a.preview.visibility).toBe("unlisted");
-    expect(a.preview.ttlExpiresAt!.getTime() - a.preview.createdAt.getTime()).toBe(7 * 86_400_000);
+    // The two times come from two readings of the clock, which can fall a millisecond apart.
+    const lasts = a.preview.ttlExpiresAt!.getTime() - a.preview.createdAt.getTime();
+    expect(Math.abs(lasts - 7 * 86_400_000)).toBeLessThan(1000);
     const b = await deploy(ctx, input({ name: "forever", ttl: null }));
     expect(b.preview.ttlExpiresAt).toBeNull();
     await Promise.all([a.done, b.done]);
