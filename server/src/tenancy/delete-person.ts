@@ -31,7 +31,7 @@ export type DeletePersonDeps = {
   revokeGrants?: ((userId: string) => void) | undefined;
 };
 
-type OrgRef = { id: string; slug: string };
+export type OrgRef = { id: string; slug: string };
 
 /** Nothing is erased until every preview is down, so a call that failed is simply made again. */
 export async function deletePerson(
@@ -92,7 +92,7 @@ export async function deletePerson(
 }
 
 /** Stops the org changing, then takes every preview down the way one destroy does. */
-async function emptyOrg(d: DeletePersonDeps, actor: Actor, orgId: string): Promise<number> {
+export async function emptyOrg(d: DeletePersonDeps, actor: Actor, orgId: string): Promise<number> {
   const { ctx } = d;
   d.orgs.setState(orgId, "suspended");
   const live = withOrg(orgId, () => ctx.previews.list());
@@ -127,7 +127,7 @@ function finishDestroy(ctx: PreviewContext, p: Preview): Promise<Preview> {
   return teardown(ctx, p, host);
 }
 
-function forgetOrgs(d: DeletePersonDeps, orgs: OrgRef[]): void {
+export function forgetOrgs(d: DeletePersonDeps, orgs: OrgRef[]): void {
   for (const o of orgs) {
     blocksOf(d.ctx).resume(o.id);
   }

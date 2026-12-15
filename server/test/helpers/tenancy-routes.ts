@@ -171,6 +171,7 @@ export const ROUTES: Record<string, Rule> = {
   "DELETE /v1/operator/orgs/:id/hosts/:hostId/drain": { kind: "operator" },
   "DELETE /v1/operator/orgs/:id/hosts/:hostId": { kind: "operator" },
   "GET /v1/operator/memberships": { kind: "operator" },
+  "DELETE /v1/operator/orgs/:id": { kind: "operator" },
   "DELETE /v1/operator/users/:id": { kind: "operator" },
   "POST /v1/operator/orgs/:id/suspend": { kind: "operator" },
   "POST /v1/operator/orgs/:id/resume": { kind: "operator" },

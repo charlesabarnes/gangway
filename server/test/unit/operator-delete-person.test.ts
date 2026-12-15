@@ -325,3 +325,51 @@ test("a destroy that stopped before its end is finished by the delete", async ()
   expect((await s.visit(stuck.host)).status).not.toBe(200);
   s.sql((db) => expect(rowsNaming(db, "org_id", solo.id)).toEqual({}));
 });
+
+test("an org with nobody in it is deleted with all it holds", async () => {
+  const s = await server();
+  s.person("u-bea", BEA);
+  const left = await s.org("left", "u-bea");
+  const app = await deploy(left.as, "app");
+  const gone = () => s.home(`/v1/operator/orgs/${left.id}`, send("DELETE"));
+
+  const full = await gone();
+  expect(full.status).toBe(409);
+  expect(((await full.json()) as { detail: string }).detail).toContain("still has people");
+  expect((await s.visit(app.host)).status).toBe(200);
+
+  s.sql((db) => db.query("DELETE FROM memberships WHERE org_id = ?").run(left.id));
+  const res = await gone();
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ org: { id: left.id, slug: "left" }, previewsDeleted: 1 });
+  expect(s.daemon.size).toBe(0);
+  expect((await s.visit(app.host)).status).not.toBe(200);
+  expect((await left.as("/v1/previews")).status).toBe(401);
+  s.sql((db) => {
+    expect(rowsNaming(db, "org_id", left.id)).toEqual({});
+    expect(db.query("SELECT id FROM orgs WHERE id = ?").all(left.id)).toEqual([]);
+    expect(db.query("SELECT id FROM users WHERE id = 'u-bea'").all()).toHaveLength(1);
+    db.run("PRAGMA foreign_keys = ON");
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  });
+  expect((await gone()).status).toBe(404);
+  const again = await s.home("/v1/operator/orgs", send("POST", { slug: "left", name: "left" }));
+  expect(again.status).toBe(201);
+});
+
+test("only the operator may delete an org, and never the home org", async () => {
+  const s = await server();
+  s.person("u-bea", BEA);
+  const solo = await s.org("solo", "u-bea");
+  const other = await s.home("/v1/operator/orgs", send("POST", { slug: "bare", name: "bare" }));
+  const bare = ((await other.json()) as { org: { id: string } }).org.id;
+
+  expect((await solo.as(`/v1/operator/orgs/${bare}`, send("DELETE"))).status).toBe(403);
+  const orgs = (await (await s.home("/v1/operator/orgs")).json()) as {
+    orgs: { id: string; home: boolean }[];
+  };
+  const home = orgs.orgs.find((o) => o.home)!;
+  const res = await s.home(`/v1/operator/orgs/${home.id}`, send("DELETE"));
+  expect(res.status).toBe(409);
+  expect((await s.home(`/v1/operator/orgs/${bare}`, send("DELETE"))).status).toBe(200);
+});
