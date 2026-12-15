@@ -1,4 +1,5 @@
 import { surfaceHandler } from "../app/app.ts";
+import { keepsWatermark } from "../previews/watermark.ts";
 import type { Config } from "../config.ts";
 import type { Hooks } from "../forge/hooks.ts";
 import type { Logger } from "../logger.ts";
@@ -184,7 +185,14 @@ export function watermarkFor({
   // Serving spans every org, so each preview's own org says which watermark settings apply.
   const ofOrg = <T>(d: SettingDef<T>, entry: RouteEntry) =>
     settings.get(d, settings.orgOfPreview(entry.previewId));
-  const linkOf = (entry: RouteEntry) => ofOrg(SETTINGS.previewWatermarkLink, entry);
+  const kept = (entry: RouteEntry) => {
+    const org = settings.orgOfPreview(entry.previewId);
+    return org !== null && keepsWatermark(ctx, org);
+  };
+  const linkOf = (entry: RouteEntry) =>
+    kept(entry)
+      ? SETTINGS.previewWatermarkLink.fallback
+      : ofOrg(SETTINGS.previewWatermarkLink, entry);
   return {
     font: (req) =>
       serveKitFont(
@@ -192,7 +200,10 @@ export function watermarkFor({
       ),
     // With the mark off, a page under a report domain still carries the report link.
     mode: (entry) => {
-      if (ctx.previews.watermarkOf(entry.previewId) ?? ofOrg(SETTINGS.previewWatermark, entry)) {
+      if (
+        kept(entry) ||
+        (ctx.previews.watermarkOf(entry.previewId) ?? ofOrg(SETTINGS.previewWatermark, entry))
+      ) {
         return "mark";
       }
       const report = settings.get(SETTINGS.previewWatermarkReport);

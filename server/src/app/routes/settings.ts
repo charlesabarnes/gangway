@@ -1,4 +1,6 @@
 import type { Hono } from "hono";
+import { refuseWatermarkOff } from "../../previews/watermark.ts";
+import type { PreviewContext } from "../../previews/context.ts";
 import { DefaultPasswordSchema, SetSettingsSchema } from "@gangway/shared/api";
 import { MailTestSchema } from "@gangway/shared/mail-api";
 import type { AuditSink } from "../../audit/audit.ts";
@@ -20,6 +22,11 @@ import type { AppEnv } from "../env.ts";
 import { requirePermission } from "../middleware/auth.ts";
 import type { Slots } from "../../util/async.ts";
 
+const WATERMARK_KEYS = new Set<string>([
+  SETTINGS.previewWatermark.key,
+  SETTINGS.previewWatermarkLink.key,
+]);
+
 export function settingsRoutes(
   api: Hono<AppEnv>,
   settings: Settings,
@@ -29,11 +36,13 @@ export function settingsRoutes(
     hashPassword,
     domains,
     buildSlots,
+    orgLimits,
   }: {
     templates?: Pick<TemplatesRepo, "get">;
     hashPassword?: (plain: string) => Promise<{ hash: string; salt: string }>;
     domains?: DomainRegistry;
     buildSlots?: Pick<Slots, "refresh"> | undefined;
+    orgLimits?: PreviewContext["orgLimits"];
   } = {},
 ): void {
   api.get("/settings", requirePermission("settings.read", "settings.org_read"), (c) =>
@@ -48,6 +57,9 @@ export function settingsRoutes(
     const writes = Object.entries(values).map(([key, raw]) =>
       validateWrite({ actor, settings, templates }, key, raw),
     );
+    if (writes.some((w) => WATERMARK_KEYS.has(w.key))) {
+      refuseWatermarkOff({ orgLimits }, actor.orgId);
+    }
     const next = (key: string, now: string) =>
       (writes.find((w) => w.key === key)?.value as string | undefined) ?? now;
     const domainWrite = writes.some((w) => DOMAIN_KEYS.has(w.key));

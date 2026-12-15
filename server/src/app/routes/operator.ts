@@ -2,6 +2,7 @@ import type { Hono } from "hono";
 import {
   OrgCreateSchema,
   OrgLimitsChangeSchema,
+  type OrgLimitsChange,
   SuspendSchema,
   TakedownSchema,
   type OperatorMember,
@@ -39,7 +40,18 @@ export type OperatorDeps = OrgDeps &
     users: UsersRepo;
     identities: UserIdentitiesRepo;
     usage: (orgId: string) => OrgUsage;
+    watermarkOff?: ((orgId: string) => void) | undefined;
   };
+
+function changeLimits(d: OperatorDeps, orgId: string, req: OrgLimitsChange, by: string) {
+  const before = d.orgs.limitsOf(orgId) ?? null;
+  const label = req.planLabel === undefined ? (before?.planLabel ?? null) : req.planLabel;
+  d.orgs.setLimits(orgId, label, req.limits, by);
+  if (before?.limits.removeWatermark === false && req.limits.removeWatermark !== false) {
+    d.watermarkOff?.(orgId);
+  }
+  return { before, after: d.orgs.limitsOf(orgId) ?? null };
+}
 
 const sinceOf = (raw: string | undefined): number | undefined => {
   if (raw === undefined) {
@@ -132,10 +144,7 @@ function orgAndPreviewRoutes(api: Hono<AppEnv>, d: OperatorDeps): void {
     const org = orgOf(c.req.param("id"));
     const req = served(d.ctx, OrgLimitsChangeSchema.parse(await readJson(c)));
     const actor = c.get("actor");
-    const before = d.orgs.limitsOf(org.id) ?? null;
-    const label = req.planLabel === undefined ? (before?.planLabel ?? null) : req.planLabel;
-    d.orgs.setLimits(org.id, label, req.limits, actorId(actor));
-    const after = d.orgs.limitsOf(org.id) ?? null;
+    const { before, after } = changeLimits(d, org.id, req, actorId(actor));
     d.audit.record(actor, "org.limits", org.id, { old: before, new: after });
     return c.json({ org, limits: after, ...(await holdToLimits(d.ctx, org.id)) });
   });

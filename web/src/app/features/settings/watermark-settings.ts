@@ -7,6 +7,7 @@ import { toProblem } from '../../core/problem';
 import { Btn } from '../../ui/button';
 import { FIELD } from '../../ui/field';
 import { ToastService } from '../../ui/toast';
+import { UpgradeNudge } from '../../ui/upgrade-nudge';
 
 const ON = 'previews.watermark';
 const LINK = 'previews.watermark.link';
@@ -16,7 +17,7 @@ const DOMAINS = 'previews.report.domains';
 /** The watermark gangway adds to every page a preview answers. */
 @Component({
   selector: 'app-watermark-settings',
-  imports: [Btn],
+  imports: [Btn, UpgradeNudge],
   host: { class: 'block' },
   template: `
     <div class="gw-section">
@@ -28,38 +29,47 @@ const DOMAINS = 'previews.report.domains';
         </p>
       </div>
       <div class="flex flex-col gap-5">
-        <label class="flex items-center gap-3 self-start" data-testid="watermark-on">
-          <input
-            type="checkbox"
-            class="gw-box"
-            [checked]="on()"
-            [disabled]="!canWrite() || managed(on$) || saving() !== null"
-            (change)="setOn($any($event.target).checked)"
+        @if (kept()) {
+          <app-upgrade-nudge
+            what="The gangway watermark stays on every preview on this plan. A paid plan takes it off."
           />
-          <span class="text-[15px]">Show the gangway watermark on previews</span>
-          @if (managed(on$)) {
-            <span class="text-xs text-muted">managed by config</span>
-          }
-        </label>
-        <form class="flex flex-wrap items-end gap-4" (submit)="$event.preventDefault(); saveLink()">
-          <label class="gw-label min-w-72 flex-1"
-            >Where the mark links to
+        } @else {
+          <label class="flex items-center gap-3 self-start" data-testid="watermark-on">
             <input
-              [class]="field"
-              name="link"
-              type="url"
-              placeholder="No link"
-              [value]="link()"
-              (input)="link.set($any($event.target).value)"
-              [disabled]="!canWrite() || managed(link$) || saving() !== null"
-              data-testid="watermark-link"
-          /></label>
-          @if (canWrite() && !managed(link$)) {
-            <button appBtn type="submit" [disabled]="saving() !== null || link() === savedLink()">
-              {{ saving() === link$ ? 'Saving…' : 'Save' }}
-            </button>
-          }
-        </form>
+              type="checkbox"
+              class="gw-box"
+              [checked]="on()"
+              [disabled]="!canWrite() || managed(on$) || saving() !== null"
+              (change)="setOn($any($event.target).checked)"
+            />
+            <span class="text-[15px]">Show the gangway watermark on previews</span>
+            @if (managed(on$)) {
+              <span class="text-xs text-muted">managed by config</span>
+            }
+          </label>
+          <form
+            class="flex flex-wrap items-end gap-4"
+            (submit)="$event.preventDefault(); saveLink()"
+          >
+            <label class="gw-label min-w-72 flex-1"
+              >Where the mark links to
+              <input
+                [class]="field"
+                name="link"
+                type="url"
+                placeholder="No link"
+                [value]="link()"
+                (input)="link.set($any($event.target).value)"
+                [disabled]="!canWrite() || managed(link$) || saving() !== null"
+                data-testid="watermark-link"
+            /></label>
+            @if (canWrite() && !managed(link$)) {
+              <button appBtn type="submit" [disabled]="saving() !== null || link() === savedLink()">
+                {{ saving() === link$ ? 'Saving…' : 'Save' }}
+              </button>
+            }
+          </form>
+        }
         @if (serverWide()) {
           <form
             class="flex flex-wrap items-end gap-4"
@@ -126,6 +136,7 @@ export class WatermarkSettings {
   protected readonly canWrite = computed(() => this.#auth.canWriteOrgSettings());
   // The Report link is where abuse reports go: the server's, never one org's.
   protected readonly serverWide = computed(() => this.#auth.can('settings.read'));
+  protected readonly kept = computed(() => this.#auth.planLacks('removeWatermark'));
   protected readonly canWriteServer = computed(() => this.#auth.can('settings.write'));
   readonly #row = (key: string) => this.settings().find((s) => s.key === key);
   protected readonly on = linkedSignal(() => this.#row(ON)?.value !== false);

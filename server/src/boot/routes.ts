@@ -8,7 +8,7 @@ import type { AuthDeps } from "../app/middleware/auth.ts";
 import { addonRoutes } from "../app/routes/addons.ts";
 import { artifactRoutes } from "../app/routes/artifacts.ts";
 import { auditRoutes } from "../app/routes/audit.ts";
-import { operatorRoutes } from "../app/routes/operator.ts";
+import { operatorRoutes, type OperatorDeps } from "../app/routes/operator.ts";
 import { orgRoutes, usageOf, type OrgRouteDeps } from "../app/routes/org.ts";
 import { orgBillingRoutes } from "../app/routes/org-billing.ts";
 import { inviteAcceptRoute, orgMemberRoutes } from "../app/routes/org-members.ts";
@@ -124,6 +124,24 @@ function billingRoutes(api: Hono<AppEnv>, d: ApiRouteDeps, billing: Billing): vo
   });
 }
 
+function operatorDeps(d: ApiRouteDeps, orgDeps: Parameters<typeof usageOf>[0]): OperatorDeps {
+  return {
+    ...d.repos,
+    db: d.db,
+    permissions: d.identity.roles,
+    identities: d.repos.userIdentities,
+    usage: (orgId) => usageOf(orgDeps, orgId),
+    watermarkOff: (orgId) => {
+      d.settings.set(SETTINGS.previewWatermark, false, orgId);
+    },
+    revokeGrants: (userId) => {
+      d.identity.oauth.revokeAllFor(userId);
+    },
+    audit: d.audit,
+    ctx: d.ctx,
+  };
+}
+
 export function v1Routes(api: Hono<AppEnv>, d: ApiRouteDeps): void {
   const { ctx, repos, audit, settings, identity } = d;
   const apiOrigin = () => d.origin("api");
@@ -141,18 +159,7 @@ export function v1Routes(api: Hono<AppEnv>, d: ApiRouteDeps): void {
   peopleRoutes(api, identity);
   const billing = billingFor(d);
   const orgDeps = orgRouteDeps(d, billing);
-  operatorRoutes(api, {
-    ...repos,
-    db: d.db,
-    permissions: identity.roles,
-    identities: repos.userIdentities,
-    usage: (orgId) => usageOf(orgDeps, orgId),
-    revokeGrants: (userId) => {
-      identity.oauth.revokeAllFor(userId);
-    },
-    audit,
-    ctx,
-  });
+  operatorRoutes(api, operatorDeps(d, orgDeps));
   orgRoutes(api, orgDeps);
   billingRoutes(api, d, billing);
   serverSettingRoutes(api, d);
@@ -167,6 +174,7 @@ export function v1Routes(api: Hono<AppEnv>, d: ApiRouteDeps): void {
     deployHost: deployHostDeps(d),
     apiOrigin,
     domains: ctx.domains,
+    orgLimits: ctx.orgLimits,
     wire: (p) => ({ ...p, access: previewAccess(ctx.passwords, p), urls: urlsFor(ctx, p.id) }),
   });
   templateRoutes(api, {
@@ -223,6 +231,7 @@ function serverSettingRoutes(api: Hono<AppEnv>, d: ApiRouteDeps): void {
     hashPassword: hash,
     domains: d.domains,
     buildSlots: ctx.buildSlots,
+    orgLimits: ctx.orgLimits,
   });
   mailSettingsRoutes(api, audit, identity.mailer);
   updateRoutes(api, d.updates);
@@ -267,6 +276,7 @@ export function publicRoutes(pub: Hono<AppEnv>, deps: PublicRouteDeps) {
     sso: identity.sso,
     passwords: identity.passwords,
     signInAccount: deps.signInAccount,
+    orgLimits: ctx.orgLimits,
     signup: identity.signup,
     gate: {
       lookup: (host) => table.lookup(host),
