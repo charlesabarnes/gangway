@@ -140,8 +140,11 @@ describe("rule 3: work in flight is untouchable", () => {
       visibility: "public",
       source: { kind: "image", image: "x", port: 80 },
     });
-    await Bun.sleep(20);
-    expect(s.previews.get(res.preview.id)!.state).toBe("starting");
+    const state = () => s.previews.get(res.preview.id)!.state;
+    for (let waited = 0; state() !== "starting" && waited < 5000; waited += 10) {
+      await Bun.sleep(10);
+    }
+    expect(state()).toBe("starting");
     const report = await s.reconciler.run();
     expect(report.changes).toEqual([]);
     expect(s.previews.get(res.preview.id)!.state).toBe("starting");
