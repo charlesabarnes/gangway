@@ -56,7 +56,10 @@ export function createHttp(core: Core, parts: HttpParts): Http {
       oauthRootRoutes(root, { oauth: d.identity.oauth, enabled: mcpOn });
       ssoFrontRoutes(root, {
         issuer: () => d.identity.sso.issuer(),
-        secret: () => d.config.oidcFrontSecret,
+        front: () =>
+          d.config.oidcFrontIssuer !== undefined && d.config.oidcFrontSecret !== undefined
+            ? { issuer: d.config.oidcFrontIssuer, secret: d.config.oidcFrontSecret }
+            : null,
       });
     },
     v1: (api) => {
