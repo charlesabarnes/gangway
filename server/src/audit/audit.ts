@@ -38,6 +38,8 @@ export type AuditAction =
   | "user.updated"
   | "user.deleted"
   | "user.link.sent"
+  | "user.locked"
+  | "user.unlocked"
   | "role.permissions.changed"
   | "settings.changed"
   | "settings.mail.tested"

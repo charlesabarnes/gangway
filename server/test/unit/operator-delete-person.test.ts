@@ -373,3 +373,52 @@ test("only the operator may delete an org, and never the home org", async () => 
   expect(res.status).toBe(409);
   expect((await s.home(`/v1/operator/orgs/${bare}`, send("DELETE"))).status).toBe(200);
 });
+
+test("a locked person's sessions and tokens stop, and an unlock lets the token back in", async () => {
+  const s = await server();
+  s.person("u-bea", BEA);
+  const solo = await s.org("solo", "u-bea");
+  const app = await deploy(solo.as, "app");
+  const lock = (how: string, id = "u-bea") =>
+    s.home(`/v1/operator/users/${id}/${how}`, send("POST"));
+
+  expect((await solo.as("/v1/previews")).status).toBe(200);
+  const res = await lock("lock");
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ user: { id: "u-bea", disabled: true } });
+  expect((await lock("lock")).status).toBe(200);
+  expect((await solo.as("/v1/previews")).status).toBe(401);
+  expect((await s.visit(app.host)).status).toBe(200);
+  s.sql((db) => {
+    expect(db.query("SELECT id FROM sessions WHERE user_id = 'u-bea'").all()).toEqual([]);
+    const actions = db
+      .query("SELECT action FROM audit WHERE target = 'u-bea' ORDER BY seq")
+      .all() as { action: string }[];
+    expect(actions.map((a) => a.action)).toEqual(["user.locked"]);
+  });
+
+  expect(await (await lock("unlock")).json()).toEqual({ user: { id: "u-bea", disabled: false } });
+  expect((await solo.as("/v1/previews")).status).toBe(200);
+  expect((await lock("lock", "nobody")).status).toBe(404);
+});
+
+test("only the operator may lock a person, and never one of the home org's", async () => {
+  const s = await server();
+  s.person("u-bea", BEA);
+  s.person("u-cy", "cy@example.com");
+  await s.org("solo", "u-bea");
+  const other = await s.org("other", "u-cy");
+
+  expect((await other.as("/v1/operator/users/u-bea/lock", send("POST"))).status).toBe(403);
+  const added = await s.home(
+    "/v1/users",
+    send("POST", { email: "op@example.com", roleId: "member", password: "correct horse battery" }),
+  );
+  const { user } = (await added.json()) as { user: { id: string } };
+  expect((await s.home(`/v1/operator/users/${user.id}/lock`, send("POST"))).status).toBe(409);
+  s.sql((db) => {
+    expect(db.query("SELECT disabled FROM users WHERE id = ?").get(user.id)).toEqual({
+      disabled: 0,
+    });
+  });
+});
