@@ -12,6 +12,7 @@ const RETURNED = [
   "content-type",
   "location",
   "referrer-policy",
+  "vary",
   "x-content-type-options",
 ];
 
