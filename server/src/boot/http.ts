@@ -1,3 +1,4 @@
+import { ssoFrontRoutes } from "../app/routes/sso-front.ts";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { normalizeHost } from "@gangway/shared/hostname";
@@ -53,6 +54,13 @@ export function createHttp(core: Core, parts: HttpParts): Http {
     draining: () => d.signal.aborted,
     root: (root) => {
       oauthRootRoutes(root, { oauth: d.identity.oauth, enabled: mcpOn });
+      ssoFrontRoutes(root, {
+        issuer: () => d.identity.sso.issuer(),
+        front: () =>
+          d.config.oidcFrontIssuer !== undefined && d.config.oidcFrontSecret !== undefined
+            ? { issuer: d.config.oidcFrontIssuer, secret: d.config.oidcFrontSecret }
+            : null,
+      });
     },
     v1: (api) => {
       v1Routes(api, { ...d, mcp, mcpOn });

@@ -84,6 +84,8 @@ const ConfigSchema = z.object({
 
   adminToken: z.string().optional(),
   billingToken: z.string().optional(),
+  oidcFrontIssuer: z.url().optional(),
+  oidcFrontSecret: z.string().min(32).optional(),
 
   // Spawned for a preview's public share link; the image carries it, elsewhere it is on PATH.
   cloudflaredPath: z.string().min(1).default("cloudflared"),
@@ -126,6 +128,8 @@ const ENV_MAP = {
   GANGWAY_TLS_KEY_PATH: "tlsKeyPath",
   GANGWAY_ADMIN_TOKEN: "adminToken",
   GANGWAY_BILLING_TOKEN: "billingToken",
+  GANGWAY_OIDC_FRONT_ISSUER: "oidcFrontIssuer",
+  GANGWAY_OIDC_FRONT_SECRET: "oidcFrontSecret",
   GANGWAY_LOG_LEVEL: "logLevel",
   GANGWAY_VERSION: "version",
   GANGWAY_CLOUDFLARED: "cloudflaredPath",
