@@ -250,9 +250,11 @@ export type PublicRouteDeps = {
   auth: AuthDeps;
   identity: Identity;
   gate: PreviewGate;
+  signInAccount?: (() => string | null) | undefined;
 };
 
-export function publicRoutes(pub: Hono<AppEnv>, { ctx, auth, identity, gate }: PublicRouteDeps) {
+export function publicRoutes(pub: Hono<AppEnv>, deps: PublicRouteDeps) {
+  const { ctx, auth, identity, gate } = deps;
   const { table } = ctx;
   authRoutes(pub, {
     auth,
@@ -264,6 +266,7 @@ export function publicRoutes(pub: Hono<AppEnv>, { ctx, auth, identity, gate }: P
     sessionMaxAgeSec: Math.floor(identity.sessions.timings.absoluteMs / 1000),
     sso: identity.sso,
     passwords: identity.passwords,
+    signInAccount: deps.signInAccount,
     signup: identity.signup,
     gate: {
       lookup: (host) => table.lookup(host),

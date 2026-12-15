@@ -18,6 +18,7 @@ export type SessionInfo =
       authenticated: true;
       setupRequired: false;
       passwords?: boolean;
+      accountUrl?: string;
       user?: SessionUser;
       token?: { id: string; scopes: Scope[] };
       permissions: Permission[];

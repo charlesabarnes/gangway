@@ -4,7 +4,7 @@ import { requirePermission } from "../../src/app/middleware/auth.ts";
 import { authRoutes } from "../../src/app/routes/auth.ts";
 import { actorId, staticTokenVerifier } from "../../src/auth/actor.ts";
 import { Bootstrap } from "../../src/auth/bootstrap.ts";
-import { PASSWORD, setupAccounts } from "../helpers/accounts.ts";
+import { META, PASSWORD, setupAccounts } from "../helpers/accounts.ts";
 import { silentLogger } from "../helpers/logger.ts";
 import { HOME_ORG_ID } from "../../src/db/repos/orgs.ts";
 
@@ -12,7 +12,7 @@ const TOKEN = "gw_http_test_admin_token_0123456789";
 const APP = "https://app.preview.localhost:8443";
 const SIBLING = "https://evil-preview.preview.localhost:8443";
 
-function make() {
+function make(signInAccount?: () => string | null) {
   const s = setupAccounts();
   const bootstrap = new Bootstrap(() => s.users.count());
   const auth = {
@@ -36,6 +36,7 @@ function make() {
         bootstrap,
         roles: s.roles,
         sessionMaxAgeSec: 2_592_000,
+        signInAccount,
       }),
   });
   const on = (surface: "app" | "api") => {
@@ -64,14 +65,51 @@ function make() {
   return { s, bootstrap, app: on("app"), api: on("api"), setupToken, cookieOf };
 }
 
-async function loggedIn() {
-  const t = make();
+async function loggedIn(signInAccount?: () => string | null) {
+  const t = make(signInAccount);
   const res = await t.app("/v1/auth/setup", {
     method: "POST",
     json: { token: t.setupToken(), email: "ada@example.com", password: PASSWORD },
   });
   return { ...t, cookie: t.cookieOf(res), setupRes: res };
 }
+
+describe("where the sign-in itself is managed", () => {
+  async function asCy(signInAccount?: () => string | null) {
+    const t = await loggedIn(signInAccount);
+    const [name, secret] = t.cookie.split("=") as [string, string];
+    const ada = t.s.sessions.resolve(decodeURIComponent(secret))!.actor;
+    const cy = await t.s.accounts.createUser(ada, {
+      email: "cy@example.com",
+      roleId: "member",
+      sso: true,
+    });
+    const issued = t.s.sessions.issue(cy.id, META);
+    const cookie = `${name}=${encodeURIComponent(issued.secret)}`;
+    const session = async (as: string) =>
+      (await (await t.app("/v1/auth/session", { headers: { cookie: as } })).json()) as {
+        accountUrl?: string;
+      };
+    return { ...t, cy: cookie, session };
+  }
+
+  test("someone who signs in through the provider is told where, when it is shown", async () => {
+    const t = await asCy(() => "/id/account");
+    expect((await t.session(t.cy)).accountUrl).toBe("/id/account");
+  });
+
+  test("someone with a password of their own here is not sent anywhere", async () => {
+    const t = await asCy(() => "/id/account");
+    expect(await t.session(t.cookie)).not.toHaveProperty("accountUrl");
+  });
+
+  test("nobody is, when the provider's pages are not shown here", async () => {
+    const off = await asCy(() => null);
+    expect(await off.session(off.cy)).not.toHaveProperty("accountUrl");
+    const unset = await asCy();
+    expect(await unset.session(unset.cy)).not.toHaveProperty("accountUrl");
+  });
+});
 
 describe("first-run setup over HTTP", () => {
   test("session says setupRequired until the first admin exists; setup logs them in", async () => {
