@@ -16,6 +16,7 @@ import type { PreviewContext } from "../../previews/context.ts";
 import { deleteOrg } from "../../tenancy/delete-org.ts";
 import { deletePerson, type DeletePersonDeps } from "../../tenancy/delete-person.ts";
 import { holdToLimits } from "../../tenancy/hold.ts";
+import { lockPerson } from "../../tenancy/lock-person.ts";
 import { changedAcrossOrgs } from "../../tenancy/operator-previews.ts";
 import { createOrg, type OrgDeps } from "../../tenancy/orgs.ts";
 import {
@@ -72,6 +73,14 @@ function personRoutes(api: Hono<AppEnv>, d: OperatorDeps): void {
   // What billing calls when someone closes their account; a second call finds nobody.
   api.delete("/operator/users/:id", requirePermission("instance.orgs"), async (c) =>
     c.json(await deletePerson(d, c.get("actor"), c.req.param("id"))),
+  );
+
+  api.post("/operator/users/:id/lock", requirePermission("instance.orgs"), (c) =>
+    c.json(lockPerson(d, c.get("actor"), c.req.param("id"), true)),
+  );
+
+  api.post("/operator/users/:id/unlock", requirePermission("instance.orgs"), (c) =>
+    c.json(lockPerson(d, c.get("actor"), c.req.param("id"), false)),
   );
 
   api.delete("/operator/orgs/:id", requirePermission("instance.orgs"), async (c) =>
