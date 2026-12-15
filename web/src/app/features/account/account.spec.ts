@@ -40,7 +40,13 @@ const grant = (over: Partial<OAuthGrant> = {}): OAuthGrant => ({
 });
 
 async function open(
-  o: { permissions?: Permission[]; tokens?: ApiToken[]; grants?: OAuthGrant[]; role?: string } = {},
+  o: {
+    permissions?: Permission[];
+    tokens?: ApiToken[];
+    grants?: OAuthGrant[];
+    role?: string;
+    accountUrl?: string;
+  } = {},
 ) {
   const r = await render(Host);
   const loading = TestBed.inject(AuthService).refresh();
@@ -53,6 +59,7 @@ async function open(
       role: { id: o.role ?? 'member', name: o.role ?? 'member' },
     },
     permissions: o.permissions ?? MEMBER,
+    ...(o.accountUrl === undefined ? {} : { accountUrl: o.accountUrl }),
   });
   await loading;
   await r.settle();
@@ -267,6 +274,18 @@ describe('Account', () => {
       await r.settle();
       expect(r.allByTestId('token')[0]!.querySelector('[data-testid="revoke"]')).toBeNull();
     });
+  });
+
+  it('sends someone who signs in elsewhere there, in place of a password form', async () => {
+    const r = await open({ accountUrl: '/id/account' });
+    expect(r.byTestId('sign-in-account')!.getAttribute('href')).toBe('/id/account');
+    expect(r.byTestId('password-form')).toBeNull();
+  });
+
+  it('shows no such link to someone whose password is kept here', async () => {
+    const r = await open();
+    expect(r.byTestId('sign-in-account')).toBeNull();
+    expect(r.byTestId('password-form')).not.toBeNull();
   });
 
   describe('changing your password', () => {

@@ -47,7 +47,22 @@ import { ChangePassword } from './change-password';
         </div>
       }
 
-      @if (auth.passwords()) {
+      @if (auth.accountUrl(); as url) {
+        <div class="gw-neatline flex flex-wrap items-center justify-between gap-4 p-6">
+          <div class="flex flex-col gap-1">
+            <h2 class="gw-h2">Sign-in and your data</h2>
+            <p class="text-[13px] text-muted">
+              Change your password, download your data or close your account.
+            </p>
+          </div>
+          <a
+            class="text-sm font-medium underline decoration-flag decoration-2 underline-offset-4 hover:decoration-ink"
+            [href]="url"
+            data-testid="sign-in-account"
+            >Manage sign-in</a
+          >
+        </div>
+      } @else if (auth.passwords()) {
         <app-change-password />
       }
 

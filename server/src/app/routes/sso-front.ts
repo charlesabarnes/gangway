@@ -24,6 +24,9 @@ export type SsoFrontDeps = {
 
 const bare = (url: string): string => (url.endsWith("/") ? bare(url.slice(0, -1)) : url);
 
+export const frontShows = (issuer: string | null, front: { issuer: string } | null): boolean =>
+  issuer !== null && front !== null && bare(issuer) === bare(front.issuer);
+
 function targetOf(issuer: string, at: URL): URL | null {
   const base = new URL(issuer);
   const target = new URL(

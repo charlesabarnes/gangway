@@ -1,4 +1,4 @@
-import { ssoFrontRoutes } from "../app/routes/sso-front.ts";
+import { frontShows, SSO_FRONT_PATH, ssoFrontRoutes } from "../app/routes/sso-front.ts";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { normalizeHost } from "@gangway/shared/hostname";
@@ -44,6 +44,12 @@ export function createHttp(core: Core, parts: HttpParts): Http {
   const gate = createGate(d);
   const auth = createAuth(d);
   const mcp = createMcp(d);
+  const front = () =>
+    d.config.oidcFrontIssuer !== undefined && d.config.oidcFrontSecret !== undefined
+      ? { issuer: d.config.oidcFrontIssuer, secret: d.config.oidcFrontSecret }
+      : null;
+  const signInAccount = () =>
+    frontShows(d.identity.sso.issuer(), front()) ? `${SSO_FRONT_PATH}/account` : null;
   const mcpOn = () => d.settings.get(SETTINGS.surfacesMcp);
   const staticDir = resolve(import.meta.dir, "../../../web/dist/browser");
   const app = createApp({
@@ -56,17 +62,14 @@ export function createHttp(core: Core, parts: HttpParts): Http {
       oauthRootRoutes(root, { oauth: d.identity.oauth, enabled: mcpOn });
       ssoFrontRoutes(root, {
         issuer: () => d.identity.sso.issuer(),
-        front: () =>
-          d.config.oidcFrontIssuer !== undefined && d.config.oidcFrontSecret !== undefined
-            ? { issuer: d.config.oidcFrontIssuer, secret: d.config.oidcFrontSecret }
-            : null,
+        front,
       });
     },
     v1: (api) => {
       v1Routes(api, { ...d, mcp, mcpOn });
     },
     publicV1: (pub) => {
-      publicRoutes(pub, { ctx: d.ctx, auth, identity: d.identity, gate });
+      publicRoutes(pub, { ctx: d.ctx, auth, identity: d.identity, gate, signInAccount });
     },
   });
   return { app, gate, mcp };

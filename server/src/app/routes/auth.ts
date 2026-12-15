@@ -55,6 +55,7 @@ export type AuthRouteDeps = {
   sso?: Sso | undefined;
   /** False only while an identity provider is set up and password sign-in is turned off. */
   passwords?: (() => boolean) | undefined;
+  signInAccount?: (() => string | null) | undefined;
   signup?: Pick<Signup, "allows"> | undefined;
   /** Caps sign-in starts per source, so a flood cannot push out other people's pending state. */
   ssoStarts?: WindowLimiter | undefined;
@@ -122,10 +123,12 @@ function describe(d: AuthRouteDeps, actor: Actor) {
     return { authenticated: true, setupRequired: false, passwords: passwordsOn(d), permissions };
   }
   const user = d.accounts.getUser(actor.userId);
+  const accountUrl = user && d.accounts.isSsoOnly(user.id) ? d.signInAccount?.() : null;
   return {
     authenticated: true,
     setupRequired: false,
     ...(user ? { user: wireUser(d, user) } : {}),
+    ...(accountUrl ? { accountUrl } : {}),
     passwords: passwordsOn(d),
     permissions,
   };

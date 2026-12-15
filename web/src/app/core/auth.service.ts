@@ -26,6 +26,10 @@ export class AuthService {
     const i = this.#info();
     return i?.authenticated === false && i.signup === true && i.oidc != null;
   });
+  readonly accountUrl = computed(() => {
+    const i = this.#info();
+    return i?.authenticated === true ? (i.accountUrl ?? null) : null;
+  });
   readonly passwords = computed(() => {
     const i = this.#info();
     return i?.passwords !== false;
