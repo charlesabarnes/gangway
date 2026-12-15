@@ -67,6 +67,8 @@ export const ROUTES: Record<string, Rule> = {
   "GET /healthz": pub("liveness, the route count only"),
   "GET /.well-known/oauth-authorization-server": pub("OAuth metadata"),
   "GET /oauth/authorize": pub(SIGN_IN),
+  "GET /id/*": pub("the sign-in provider's own pages, forwarded: no org's data is read here"),
+  "POST /id/*": pub("the sign-in provider's own forms, forwarded: no org's data is read here"),
   "POST /oauth/register": pub(SIGN_IN),
   "POST /oauth/token": pub(SIGN_IN),
   "GET /v1/auth/session": pub(SIGN_IN),
