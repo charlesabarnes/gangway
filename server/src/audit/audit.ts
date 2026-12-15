@@ -53,6 +53,7 @@ export type AuditAction =
   | "host.undrained"
   | "host.removed"
   | "org.created"
+  | "org.deleted"
   | "org.limits"
   | "org.suspended"
   | "org.resumed"

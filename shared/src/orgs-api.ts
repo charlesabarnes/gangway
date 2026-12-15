@@ -82,6 +82,11 @@ export type PersonDeleted = {
   previewsDeleted: number;
 };
 
+export type OrgDeleted = {
+  org: { id: string; slug: string };
+  previewsDeleted: number;
+};
+
 export type MyOrg = {
   id: string;
   slug: string;

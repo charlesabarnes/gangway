@@ -13,6 +13,7 @@ import type { UserIdentitiesRepo } from "../../db/repos/user-identities.ts";
 import type { UsersRepo } from "../../db/repos/users.ts";
 import { badRequest, notFound, unprocessable } from "../../errors.ts";
 import type { PreviewContext } from "../../previews/context.ts";
+import { deleteOrg } from "../../tenancy/delete-org.ts";
 import { deletePerson, type DeletePersonDeps } from "../../tenancy/delete-person.ts";
 import { holdToLimits } from "../../tenancy/hold.ts";
 import { changedAcrossOrgs } from "../../tenancy/operator-previews.ts";
@@ -71,6 +72,10 @@ function personRoutes(api: Hono<AppEnv>, d: OperatorDeps): void {
   // What billing calls when someone closes their account; a second call finds nobody.
   api.delete("/operator/users/:id", requirePermission("instance.orgs"), async (c) =>
     c.json(await deletePerson(d, c.get("actor"), c.req.param("id"))),
+  );
+
+  api.delete("/operator/orgs/:id", requirePermission("instance.orgs"), async (c) =>
+    c.json(await deleteOrg(d, c.get("actor"), c.req.param("id"))),
   );
 }
 
