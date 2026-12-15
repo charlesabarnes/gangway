@@ -17,13 +17,18 @@ export function lockPerson(
   if (d.users.memberships(userId).some((m) => m.org.home)) {
     throw conflict("this person is in the home org, which runs the server; disable them there");
   }
-  if (user.disabled !== locked) {
-    d.users.update(userId, { disabled: locked });
-    d.audit.record(actor, locked ? "user.locked" : "user.unlocked", userId);
+  if (locked && !user.disabled) {
+    d.users.update(userId, { disabled: true });
   }
-  if (locked) {
+  if (locked || user.disabled) {
     d.sessions.deleteForUser(userId);
     d.revokeGrants?.(userId);
+  }
+  if (!locked && user.disabled) {
+    d.users.update(userId, { disabled: false });
+  }
+  if (user.disabled !== locked) {
+    d.audit.record(actor, locked ? "user.locked" : "user.unlocked", userId);
   }
   return { user: { id: userId, disabled: locked } };
 }

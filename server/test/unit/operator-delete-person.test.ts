@@ -397,7 +397,17 @@ test("a locked person's sessions and tokens stop, and an unlock lets the token b
     expect(actions.map((a) => a.action)).toEqual(["user.locked"]);
   });
 
+  s.sql((db) =>
+    db
+      .query(
+        "INSERT INTO sessions (id, user_id, created_at, expires_at, org_id) VALUES ('late', 'u-bea', 1, 9e15, ?)",
+      )
+      .run(solo.id),
+  );
   expect(await (await lock("unlock")).json()).toEqual({ user: { id: "u-bea", disabled: false } });
+  s.sql((db) => {
+    expect(db.query("SELECT id FROM sessions WHERE user_id = 'u-bea'").all()).toEqual([]);
+  });
   expect((await solo.as("/v1/previews")).status).toBe(200);
   expect((await lock("lock", "nobody")).status).toBe(404);
 });
