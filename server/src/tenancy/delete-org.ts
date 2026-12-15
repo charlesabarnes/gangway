@@ -32,6 +32,10 @@ export async function deleteOrg(
     if (d.users.memberCount(org.id) > 0) {
       throw conflict("someone joined this org meanwhile; call again");
     }
+    const late = hostsOnlyFor(d.db, org.id);
+    if (late.length > 0) {
+      throw conflict(`org ${org.slug} has hosts of its own; remove them first`, { hosts: late });
+    }
     eraseOrgRows(d.db, org.id);
   });
   forgetOrgs(d, [ref]);
