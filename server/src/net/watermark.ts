@@ -7,6 +7,7 @@ import { isWebSocketUpgrade } from "./headers.ts";
 // One script tag on every HTML page a preview answers; the script draws the mark (ADR-0032).
 
 export const MARK_PATH = "/__gangway/mark.js";
+export const MARK_FONT_PATH = "/__gangway/mark-mono.woff2";
 
 /** The full mark, or only the report link (on domains where reporting must stay possible). */
 export type MarkMode = "mark" | "report";
@@ -147,25 +148,28 @@ const CSS = `
 .chip{display:flex;align-items:center;height:40px;box-sizing:border-box;
   background:var(--paper);color:var(--ink);border-radius:2px;
   box-shadow:inset 0 0 0 1px var(--ink),inset 0 0 0 4px var(--paper),inset 0 0 0 5px var(--ink);-webkit-font-smoothing:antialiased}
-.brand{display:flex;align-items:center;gap:10px;height:100%;padding:0 14px 0 11px;box-sizing:border-box;text-decoration:none;color:inherit;
+.brand{display:flex;align-items:center;gap:10px;height:100%;padding:0 9px 0 14px;box-sizing:border-box;text-decoration:none;color:inherit;
   font:600 15px/1 'gw-mark-mono','IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:-.04em;cursor:pointer}
 .brand:hover .name,.report:hover{text-decoration:underline;text-underline-offset:2px}
-.report{display:flex;align-items:center;height:24px;margin-right:6px;padding:0 9px 0 11px;border-left:1px solid var(--rule);
+.report{display:flex;align-items:center;height:24px;margin-right:14px;padding:0 0 0 10px;border-left:1px solid var(--rule);
   text-decoration:none;color:inherit;font:600 10px/1 'IBM Plex Sans Condensed','Arial Narrow',sans-serif;
   letter-spacing:.14em;text-transform:uppercase;cursor:pointer}
 .only .report{border-left:0;margin:0;padding:0 14px;height:100%}
 a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-svg{width:22px;height:22px;flex:none;display:block}
+svg{width:22px;height:22px;flex:none;display:block;transform:translateY(-.7px)}
+.brand:last-child{padding-right:13px}
+.name{transform:translateY(-1px)}
 .dark{display:none}
 .label{font:600 10px/1 'IBM Plex Sans Condensed','Arial Narrow',sans-serif;letter-spacing:.14em;text-transform:uppercase;
-  padding-left:10px;border-left:1px solid var(--rule);opacity:.75}
+  display:flex;align-items:center;height:24px;padding-left:10px;border-left:1px solid var(--rule)}
+.label span{opacity:.75}
 @media (prefers-color-scheme:dark){
   :host(:not([data-theme=light])){--paper:oklch(0.2 0.035 255);--ink:oklch(0.94 0.015 85);--rule:oklch(0.36 0.04 250)}
   :host(:not([data-theme=light])) .light{display:none}:host(:not([data-theme=light])) .dark{display:block}
 }
 :host([data-theme=dark]){--paper:oklch(0.2 0.035 255);--ink:oklch(0.94 0.015 85);--rule:oklch(0.36 0.04 250)}
 :host([data-theme=dark]) .light{display:none}:host([data-theme=dark]) .dark{display:block}
-@media (max-width:520px){.brand{padding:0;width:40px;justify-content:center}.name,.label{display:none}.report{padding:0 8px;margin-right:4px}}
+@media (max-width:520px){.brand,.brand:last-child{padding:0;width:40px;justify-content:center}.name,.label{display:none}.report{padding:0 0 0 9px;margin-right:12px}}
 @media print{:host{display:none}}
 `;
 
@@ -177,7 +181,7 @@ export function markScript(link: string, report = "", mode: MarkMode = "mark"): 
     : "";
   const inner =
     `<span class="light">${svg(LOGO)}</span><span class="dark">${svg(LOGO_LIGHT)}</span>` +
-    `<span class="name">gangway</span><span class="label">preview</span>`;
+    `<span class="name">gangway</span><span class="label"><span>preview</span></span>`;
   const href = link ? ` href="${clean(link)}" target="_blank" rel="noopener"` : "";
   const body =
     mode === "report"
@@ -189,7 +193,7 @@ export function markScript(link: string, report = "", mode: MarkMode = "mark"): 
     ? `var r=s.querySelector(".report");if(r)r.href=${JSON.stringify(before)}+encodeURIComponent(location.origin+location.pathname)+${JSON.stringify(after)};`
     : "";
   return String.raw`(()=>{if(window.top!==window.self||customElements.get("gangway-mark"))return;
-try{var h=location.hostname.split(".").slice(1).join(".");if(h.indexOf(".")>0&&window.FontFace){var f=new FontFace("gw-mark-mono","url(//"+h+"/_gangway/fonts/mono-600.woff2)",{weight:"600"});f.load().then(function(x){document.fonts.add(x)},function(){})}}catch(e){}
+try{if(window.FontFace){var f=new FontFace("gw-mark-mono","url(${MARK_FONT_PATH})",{weight:"600"});f.load().then(function(x){document.fonts.add(x)},function(){})}}catch(e){}
 customElements.define("gangway-mark",class extends HTMLElement{constructor(){super();var s=this.attachShadow({mode:"closed"});s.innerHTML=${JSON.stringify(html)};${setReport}}
 connectedCallback(){var m=this,d=document.documentElement,f=function(){var t=d.getAttribute("data-theme");if(t!=="light"&&t!=="dark")try{t=(/(?:^|;\s*)gw-theme=(light|dark)(?:;|$)/.exec(document.cookie)||[])[1]}catch(e){}t?m.setAttribute("data-theme",t):m.removeAttribute("data-theme")};
 f();new MutationObserver(f).observe(d,{attributes:true,attributeFilter:["data-theme"]});document.addEventListener("visibilitychange",f)}});
