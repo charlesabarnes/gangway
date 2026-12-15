@@ -151,17 +151,17 @@ const CSS = `
 .brand{display:flex;align-items:center;gap:10px;height:100%;padding:0 9px 0 14px;box-sizing:border-box;text-decoration:none;color:inherit;
   font:600 15px/1 'gw-mark-mono','IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:-.04em;cursor:pointer}
 .brand:hover .name,.report:hover{text-decoration:underline;text-underline-offset:2px}
-.report{display:flex;align-items:center;height:24px;margin-right:14px;padding:0 0 0 10px;border-left:1px solid var(--rule);
+.report{display:flex;align-items:center;height:24px;box-sizing:border-box;margin-right:14px;padding:3px 0 0 10px;border-left:1px solid var(--rule);
   text-decoration:none;color:inherit;font:600 10px/1 'IBM Plex Sans Condensed','Arial Narrow',sans-serif;
   letter-spacing:.14em;text-transform:uppercase;cursor:pointer}
 .only .report{border-left:0;margin:0;padding:0 14px;height:100%}
 a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-svg{width:22px;height:22px;flex:none;display:block;transform:translateY(-.7px)}
+svg{width:22px;height:22px;flex:none;display:block;transform:translateY(-1.2px)}
 .brand:last-child{padding-right:13px}
-.name{transform:translateY(-1px)}
+.name{transform:translateY(-1.5px)}
 .dark{display:none}
 .label{font:600 10px/1 'IBM Plex Sans Condensed','Arial Narrow',sans-serif;letter-spacing:.14em;text-transform:uppercase;
-  display:flex;align-items:center;height:24px;padding-left:10px;border-left:1px solid var(--rule)}
+  display:flex;align-items:center;height:24px;box-sizing:border-box;padding:3px 0 0 10px;border-left:1px solid var(--rule)}
 .label span{opacity:.75}
 @media (prefers-color-scheme:dark){
   :host(:not([data-theme=light])){--paper:oklch(0.2 0.035 255);--ink:oklch(0.94 0.015 85);--rule:oklch(0.36 0.04 250)}
@@ -169,7 +169,7 @@ svg{width:22px;height:22px;flex:none;display:block;transform:translateY(-.7px)}
 }
 :host([data-theme=dark]){--paper:oklch(0.2 0.035 255);--ink:oklch(0.94 0.015 85);--rule:oklch(0.36 0.04 250)}
 :host([data-theme=dark]) .light{display:none}:host([data-theme=dark]) .dark{display:block}
-@media (max-width:520px){.brand,.brand:last-child{padding:0;width:40px;justify-content:center}.name,.label{display:none}.report{padding:0 0 0 9px;margin-right:12px}}
+@media (max-width:520px){.brand,.brand:last-child{padding:0;width:40px;justify-content:center}.name,.label{display:none}svg{transform:translateY(-.7px)}.report{padding:0 0 0 9px;margin-right:12px}}
 @media print{:host{display:none}}
 `;
 
