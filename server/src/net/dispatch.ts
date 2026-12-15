@@ -21,7 +21,6 @@ import type { RequestRates } from "./rates.ts";
 import { isBodyTooLarge, isTimeout, type Upstream } from "./upstream.ts";
 import {
   forMark,
-  MARK_FONT_PATH,
   MARK_PATH,
   markModeOf,
   markResponse,
@@ -76,7 +75,6 @@ export type DispatchDeps = {
         script: (mode: MarkMode, entry: RouteEntry) => string;
         /** Changes with the settings the script draws, so browsers fetch the new one. */
         version: (entry: RouteEntry) => string;
-        font?: (req: Request) => Promise<Response | null>;
       }
     | undefined;
 };
@@ -198,16 +196,11 @@ export async function dispatch(req: Request, d: DispatchDeps): Promise<Response>
   return themed(await route(req, d), req);
 }
 
-async function markAsset(
-  req: Request,
-  d: DispatchDeps,
-  entry: RouteEntry,
-): Promise<Response | null> {
+function markAsset(req: Request, d: DispatchDeps, entry: RouteEntry): Response | null {
   const url = new URL(req.url);
-  if (d.watermark && url.pathname === MARK_PATH) {
-    return markResponse(req, d.watermark.script(markModeOf(url), entry));
-  }
-  return url.pathname === MARK_FONT_PATH ? ((await d.watermark?.font?.(req)) ?? null) : null;
+  return d.watermark && url.pathname === MARK_PATH
+    ? markResponse(req, d.watermark.script(markModeOf(url), entry))
+    : null;
 }
 
 async function route(req: Request, d: DispatchDeps): Promise<Response> {
@@ -243,7 +236,7 @@ async function route(req: Request, d: DispatchDeps): Promise<Response> {
   if (wait) {
     return tooManyPage(host, wait);
   }
-  const asset = req.url.includes("/__gangway/") ? await markAsset(req, d, entry) : null;
+  const asset = req.url.includes("/__gangway/") ? markAsset(req, d, entry) : null;
   if (asset) {
     return asset;
   }

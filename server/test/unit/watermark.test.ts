@@ -5,7 +5,6 @@ import { DEFAULT_LIMITS } from "../../src/net/limits.ts";
 import {
   forMark,
   MARK_PATH,
-  MARK_FONT_PATH,
   markScript,
   stamp,
   underDomains,
@@ -149,13 +148,6 @@ describe("the report link", () => {
     expect(again.headers.get("if-none-match")).toBe('W/"abc"');
   });
 
-  test("dispatch answers the mark's font on the preview's own host, and only that path", async () => {
-    const at = (path: string) =>
-      dispatch(new Request(`https://${HOST}${path}`, { headers: { host: HOST } }), deps(true));
-    expect(await (await at(MARK_FONT_PATH)).text()).toBe(`font for ${HOST}`);
-    expect(await (await at(`/x${MARK_FONT_PATH}`)).text()).toContain("app");
-  });
-
   test("only the current stamp's validator goes upstream", () => {
     const mark = { mode: "mark", version: "v2" } as const;
     const stale = forMark(nav({ "if-none-match": 'W/"abc-gwr", W/"abc-gwmv1"' }), mark);
@@ -187,10 +179,10 @@ describe("the report link", () => {
 });
 
 describe("the mark script", () => {
-  test("asks the page's own host for its font, and lines its parts up on one height", () => {
+  test("shows the logo with no wordmark, loads no font, and lines its labels up", () => {
     const js = markScript("https://gangway.sh", "https://cloud.example.com/report");
-    expect(js).toContain("url(/__gangway/mark-mono.woff2)");
-    expect(js).not.toContain("location.hostname");
+    expect(js).not.toContain(">gangway<");
+    expect(js).not.toContain("FontFace");
     expect(js.match(/align-items:center;height:24px/g)).toHaveLength(2);
   });
 
@@ -250,7 +242,6 @@ function deps(on: boolean | MarkMode, seen: Request[] = []): DispatchDeps {
       mode: () => mode,
       script: (m) => `/* ${m} */`,
       version: () => "",
-      font: (req) => Promise.resolve(new Response(`font for ${new URL(req.url).host}`)),
     },
   };
 }

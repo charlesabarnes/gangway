@@ -14,7 +14,7 @@ import { clientIpOf, startListener, type RunningListener } from "../net/listener
 import { clientIpResolver, type ClientIpResolver } from "../net/trusted-proxy.ts";
 import { serveSite, THEME_LOGO_PATH } from "../net/site.ts";
 import { markScript, underDomains, type MarkMode } from "../net/watermark.ts";
-import { FONT_PATH, useFontHostFor } from "../net/page-chrome.ts";
+import { useFontHostFor } from "../net/page-chrome.ts";
 import { normalizeHost } from "@gangway/shared/hostname";
 import { tunnelClientIp, tunnelPeerFor } from "../share/client-ip.ts";
 import { NodeHttpUpstream, PerHostUpstream } from "../net/upstream.ts";
@@ -194,10 +194,6 @@ export function watermarkFor({
       ? SETTINGS.previewWatermarkLink.fallback
       : ofOrg(SETTINGS.previewWatermarkLink, entry);
   return {
-    font: (req) =>
-      serveKitFont(
-        new Request(new URL(`${FONT_PATH}mono-600.woff2`, req.url).href, { method: req.method }),
-      ),
     // With the mark off, a page under a report domain still carries the report link.
     mode: (entry) => {
       if (
