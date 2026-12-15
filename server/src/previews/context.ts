@@ -84,6 +84,7 @@ export type PreviewContext = {
   artifacts?: ArtifactLibrary | undefined;
   artifactCss?: (() => boolean) | undefined;
   limits?: (() => PreviewLimits) | undefined;
+  hostCpus?: ((hostId: string) => number | null) | undefined;
   egress?: Pick<EgressGuard, "apply" | "forget"> | undefined;
   quota?: (() => PreviewQuota) | undefined;
   buildSlots?: Slots | undefined;
@@ -101,7 +102,15 @@ export type PreviewContext = {
 
 export type PlanningContext = Pick<
   PreviewContext,
-  "instance" | "env" | "origin" | "docker" | "compose" | "previews" | "logger" | "limits"
+  | "instance"
+  | "env"
+  | "origin"
+  | "docker"
+  | "compose"
+  | "previews"
+  | "logger"
+  | "limits"
+  | "hostCpus"
 >;
 
 /** Running compose steps for a preview: builds, health waits and the logs they write. */

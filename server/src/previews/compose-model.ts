@@ -128,6 +128,7 @@ export type StackInput = {
   extraEnv?: Record<string, string>;
   sharedNetwork?: string | null;
   limits?: PreviewLimits | undefined;
+  hostCpus?: number | null | undefined;
   runtime?: string | null | undefined;
 };
 
@@ -164,7 +165,7 @@ const setOrDrop = (target: Json, key: string, value: unknown) => {
  * no privilege after it starts. Compose refuses two different values for one limit, so each
  * limit ends up in its top-level key alone.
  */
-function confine(svc: Json, cap: PreviewLimits): void {
+function confine(svc: Json, cap: PreviewLimits, hostCpus: number | null): void {
   const deploy = obj(svc["deploy"]);
   const resources = obj(deploy["resources"]);
   const limits = obj(resources["limits"]);
@@ -175,7 +176,8 @@ function confine(svc: Json, cap: PreviewLimits): void {
     parseBytes(svc["mem_limit"]),
     parseBytes(limits["memory"]),
   );
-  const cpus = tightest(cap.cpus || null, positive(svc["cpus"]), positive(limits["cpus"]));
+  const wanted = tightest(cap.cpus || null, positive(svc["cpus"]), positive(limits["cpus"]));
+  const cpus = Math.min(wanted, positive(hostCpus) ?? wanted);
   const pids = tightest(cap.pids || null, positive(svc["pids_limit"]), positive(limits["pids"]));
   for (const key of ["memory", "cpus", "pids"]) {
     delete limits[key];
@@ -356,7 +358,7 @@ export function buildStack(i: StackInput): string {
       ...urls,
       ...(self ? { PUBLIC_URL: publicOriginFor(self.hostname, i.origin) } : {}),
     };
-    confine(svc, i.limits ?? NO_LIMITS);
+    confine(svc, i.limits ?? NO_LIMITS, i.hostCpus ?? null);
     if (i.runtime) {
       svc["runtime"] = i.runtime;
     }

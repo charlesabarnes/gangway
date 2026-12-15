@@ -33,6 +33,7 @@ export function createComposeRunner(
   const preflight = (host: ComposeTarget) => async () => {
     try {
       const { info } = await verifyDaemon(clients.for(host), host);
+      clients.sawInfo(host.id, info);
       await egress?.ensure(host);
       onHostState?.(host.id, true, null);
       return engineEnv(daemonEngine(info));

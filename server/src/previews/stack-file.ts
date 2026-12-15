@@ -122,6 +122,7 @@ export async function writeStack(
       origin: ctx.origin,
       sharedNetwork: network,
       limits: ctx.limits?.(),
+      hostCpus: ctx.hostCpus?.(s.host.id),
       runtime: s.host.runtime,
     }),
     { mode: 0o600 },

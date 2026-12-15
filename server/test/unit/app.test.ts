@@ -3,9 +3,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { brotliCompressSync, brotliDecompressSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { createApp, surfaceHandler, type AppDeps } from "../../src/app/app.ts";
+import type { AppEnv } from "../../src/app/env.ts";
 import { requirePermission } from "../../src/app/middleware/auth.ts";
 import {
   actorId,
@@ -18,7 +20,8 @@ import {
   type Actor,
 } from "../../src/auth/actor.ts";
 import { ALL_PERMISSIONS, SCOPE_PERMISSIONS } from "@gangway/shared/permissions";
-import { conflict, rateLimited } from "../../src/errors.ts";
+import { errorHandler } from "../../src/app/problem.ts";
+import { AppError, conflict, rateLimited, unavailable } from "../../src/errors.ts";
 import { Logger } from "../../src/logger.ts";
 import { ULID_RE } from "../../src/util/ulid.ts";
 import { HOME_ORG_ID } from "../../src/db/repos/orgs.ts";
@@ -55,6 +58,12 @@ function make(over: Partial<AppDeps> = {}) {
       });
       api.get("/boom", () => {
         throw new Error("secret internal detail");
+      });
+      api.get("/no-host", () => {
+        throw unavailable("no reachable host; ask an operator", { hostId: "h1" });
+      });
+      api.get("/host-down", () => {
+        throw new AppError("unavailable", "host h1 at 10.0.0.5 is unreachable");
       });
       api.get("/conflict", () => {
         throw conflict("already exists", { project: "gw-x" });
@@ -281,6 +290,40 @@ describe("problem+json", () => {
     const logged = lines.map((l) => JSON.parse(l)).find((l) => l.msg === "unhandled request error");
     expect(logged.err.message).toBe("secret internal detail");
     expect(logged.requestId).toBe(res.headers.get("x-request-id"));
+  });
+
+  test("a 503 written for the caller reaches a signed-in one; any other stays bare", async () => {
+    const { api, lines } = make();
+    const told = await api("/v1/no-host", auth);
+    expect(told.status).toBe(503);
+    expect(await told.json()).toMatchObject({
+      title: "unavailable",
+      detail: "no reachable host; ask an operator",
+      hostId: "h1",
+    });
+    const bare = await api("/v1/host-down", auth);
+    expect(bare.status).toBe(503);
+    expect(await bare.json()).toMatchObject({ title: "unavailable", detail: "unavailable" });
+    const logged = lines
+      .map((l) => JSON.parse(l))
+      .filter((l) => l.msg === "unhandled request error");
+    expect(logged.map((l) => l.err.message)).toEqual([
+      "no reachable host; ask an operator",
+      "host h1 at 10.0.0.5 is unreachable",
+    ]);
+  });
+
+  test("a caller who is not signed in never reads why a 503 happened", async () => {
+    const open = new Hono<AppEnv>();
+    open.onError(errorHandler(new Logger("error", {}, () => {})));
+    open.get("/x", () => {
+      throw unavailable("no reachable host; ask an operator", { hostId: "h1" });
+    });
+    const res = await open.request("https://p.preview.localhost/x");
+    expect(res.status).toBe(503);
+    const text = await res.text();
+    expect(JSON.parse(text)).toMatchObject({ title: "unavailable", detail: "unavailable" });
+    expect(text).not.toMatch(/operator|h1/);
   });
 
   test("zod failures are 422 with issue paths", async () => {

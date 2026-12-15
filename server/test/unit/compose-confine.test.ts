@@ -211,6 +211,7 @@ const stackOf = (
   services: Record<string, unknown>,
   limits = LIMITS,
   runtime: string | null = null,
+  hostCpus: number | null = null,
 ) => {
   const input = resolved(services);
   const m = parseComposeModel("gw-x", input);
@@ -233,9 +234,29 @@ const stackOf = (
       origin: { scheme: "https", port: 8443 },
       limits,
       runtime,
+      hostCpus,
     }),
   );
 };
+
+describe("a host with fewer CPUs than the limit", () => {
+  const cpusOn = (hostCpus: number | null, svc: object = {}, limits = LIMITS) =>
+    stackOf({ web: { image: "n", ...svc } }, limits, null, hostCpus).services.web.cpus;
+
+  test("the limit written is never above the host's CPU count", () => {
+    expect(cpusOn(1)).toBe(1);
+    expect(cpusOn(1, { cpus: 4 }, { ...LIMITS, cpus: 0 })).toBe(1);
+    expect(cpusOn(1, { deploy: { resources: { limits: { cpus: "8" } } } })).toBe(1);
+  });
+
+  test("a limit the host can give is kept, and none is added where none was set", () => {
+    expect(cpusOn(8)).toBe(2);
+    expect(cpusOn(1, { cpus: 0.5 })).toBe(0.5);
+    expect(cpusOn(1, {}, { ...LIMITS, cpus: 0 })).toBeUndefined();
+    expect(cpusOn(null)).toBe(2);
+    expect(cpusOn(0)).toBe(2);
+  });
+});
 
 describe("a sandboxed host", () => {
   test("every service runs on its runtime; elsewhere the daemon's default", () => {
