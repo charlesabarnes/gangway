@@ -6,6 +6,7 @@ import { staticTokenVerifier } from "../../src/auth/actor.ts";
 import { HOME_ORG_ID, OrgsRepo } from "../../src/db/repos/orgs.ts";
 import { HostConfigSchema } from "../../src/config.ts";
 import { retireUnlisted, seedHosts } from "../../src/hosts/seed.ts";
+import type { AppError } from "../../src/errors.ts";
 import { deploy } from "../../src/previews/deploy.ts";
 import { fixedPolicy } from "../../src/previews/policy.ts";
 import { checkStillThere, place } from "../../src/scheduler/placement.ts";
@@ -275,6 +276,53 @@ describe("placement across orgs", () => {
       /does not exist/,
     );
     expect(place({ capability: "preview", orgId: "c", hostId: "shared" }, hosts).id).toBe("shared");
+  });
+
+  test("an org whose own host is down is told so, and that it does not fall back", () => {
+    const refusal = (own: Partial<Host>[], orgId = "a") => {
+      const hosts = [
+        host("shared-secret", { dockerHost: "ssh://root@10.9.9.9" }),
+        host("b-secret", { orgId: "b" }),
+        ...own.map((o, i) => host(`mine-${i}`, { orgId: "a", ...o })),
+      ];
+      try {
+        place({ capability: "preview", orgId }, hosts);
+      } catch (e) {
+        return e as AppError;
+      }
+      throw new Error("placed");
+    };
+    const down = refusal([{ state: "unreachable" }]);
+    expect(down).toMatchObject({ code: "unavailable", tellCaller: true });
+    expect(down.message).toContain("this organization's own host is unreachable");
+    expect(down.message).toContain("does not fall back to shared hosts");
+    expect(down.message).toContain("ask an operator");
+    expect(refusal([{ draining: true }]).message).toContain("own host is draining");
+    expect(refusal([{ state: "error" }, { draining: true }]).message).toContain(
+      "own hosts are unreachable or draining",
+    );
+    expect(refusal([{ capabilities: ["runner"] }]).message).toContain(
+      "none of this organization's own hosts has that capability",
+    );
+    for (const e of [down, refusal([{ draining: true }]), refusal([{ state: "error" }])]) {
+      expect(e.message).not.toMatch(/secret|10\.9|mine-|ssh:/);
+      expect(e.detail).toBeUndefined();
+    }
+  });
+
+  test("with no host of its own, an org is told to retry or ask the operator", () => {
+    const hosts = [host("shared-secret", { state: "unreachable" }), host("b", { orgId: "b" })];
+    const thrown = (() => {
+      try {
+        return place({ capability: "preview", orgId: "a" }, hosts);
+      } catch (e) {
+        return e as AppError;
+      }
+    })();
+    expect(thrown).toMatchObject({ code: "unavailable", tellCaller: true });
+    const { message } = thrown as AppError;
+    expect(message).toContain("try again in a few minutes, or ask the server's operator");
+    expect(message).not.toMatch(/secret|organization/);
   });
 
   test("an org's own host takes its previews; another org's never does", () => {

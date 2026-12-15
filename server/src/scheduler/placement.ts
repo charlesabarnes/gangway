@@ -5,7 +5,7 @@ import {
   type Preview,
 } from "@gangway/shared/domain";
 import type { HostLoad } from "../db/repos/host-loads.ts";
-import { AppError } from "../errors.ts";
+import { AppError, unavailable } from "../errors.ts";
 
 export type { HostLoad };
 
@@ -93,7 +93,9 @@ export function place(
       );
     }
     if (chosen.draining) {
-      throw new AppError("unavailable", `host "${req.hostId}" is draining`);
+      throw unavailable(
+        `host "${req.hostId}" is draining and takes no new previews; deploy to another host`,
+      );
     }
     return chosen;
   }
@@ -103,9 +105,34 @@ export function place(
   );
   const [chosen] = usable.toSorted((a, b) => rank(a, b, loads, req.reserveBytes ?? 0));
   if (!chosen) {
-    throw new AppError("unavailable", `no reachable host with the "${req.capability}" capability`);
+    throw noHost(req, hosts, capable);
   }
   return chosen;
+}
+
+function noHost(req: PlacementRequest, hosts: readonly Host[], capable: readonly Host[]): AppError {
+  const none = `no reachable host with the "${req.capability}" capability`;
+  if (req.orgId === undefined || !hosts.some((h) => h.orgId === req.orgId)) {
+    return unavailable(
+      `${none}; try again in a few minutes, or ask the server's operator to check its hosts`,
+    );
+  }
+  const be = capable.length === 1 ? "host is" : "hosts are";
+  const draining = capable.filter((h) => h.draining).length;
+  let state = "unreachable or draining";
+  if (draining === 0) {
+    state = "unreachable";
+  } else if (draining === capable.length) {
+    state = "draining";
+  }
+  const why =
+    capable.length === 0
+      ? `none of this organization's own hosts has that capability`
+      : `this organization's own ${be} ${state}`;
+  return unavailable(
+    `${none}: ${why}, and an organization with hosts of its own does not fall back to shared hosts; ` +
+      `ask an operator to bring a host back or add another, then deploy again`,
+  );
 }
 
 // A host with room, then a ready one, then the most memory free.

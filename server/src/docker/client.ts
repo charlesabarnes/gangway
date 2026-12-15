@@ -144,9 +144,20 @@ function createDockerClient(
 export class DockerClients {
   readonly #clients = new Map<string, { dockerHost: string; client: DockerClient }>();
   readonly #opts: DockerClientOptions;
+  readonly #cpus = new Map<string, number>();
 
   constructor(opts: DockerClientOptions = {}) {
     this.#opts = opts;
+  }
+
+  sawInfo(hostId: string, info: DockerInfo): void {
+    if (typeof info.NCPU === "number" && info.NCPU > 0) {
+      this.#cpus.set(hostId, info.NCPU);
+    }
+  }
+
+  cpus(hostId: string): number | null {
+    return this.#cpus.get(hostId) ?? null;
   }
 
   for(host: Pick<Host, "id" | "dockerHost">): DockerClient {
@@ -155,6 +166,7 @@ export class DockerClients {
       return existing.client;
     }
     existing?.client.close();
+    this.#cpus.delete(host.id);
     const client = createDockerClient(host, this.#opts);
     this.#clients.set(host.id, { dockerHost: host.dockerHost, client });
     return client;
@@ -163,6 +175,7 @@ export class DockerClients {
   drop(hostId: string): void {
     this.#clients.get(hostId)?.client.close();
     this.#clients.delete(hostId);
+    this.#cpus.delete(hostId);
   }
 
   closeAll(): void {

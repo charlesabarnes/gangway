@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Host } from "@gangway/shared/domain";
+import { DockerClients } from "../../src/docker/client.ts";
 import { OrgsRepo } from "../../src/db/repos/orgs.ts";
 import { deploy } from "../../src/previews/deploy.ts";
 import { sleepPreview } from "../../src/previews/sleep.ts";
@@ -49,6 +50,46 @@ describe("host capacity", () => {
     expect(s.previews.hostLoads().get("local")).toEqual({ previews: 2, awakeBytes: 1024 * MIB });
     s.previews.setState(a.id, "destroyed");
     expect(s.previews.hostLoads().get("local")).toEqual({ previews: 1, awakeBytes: 512 * MIB });
+  });
+});
+
+describe("a host's CPU count", () => {
+  const cpus = (stack: Record<string, unknown> | undefined) =>
+    Object.values(stack?.["services"] as Record<string, { cpus?: number }>).map((v) => v.cpus);
+
+  test("a deploy and a rebuild never ask for more CPUs than the host has", async () => {
+    const s = setupRuntimes();
+    s.ctx.limits = () => ({ memoryBytes: 0, cpus: 2, pids: 0, containers: 0 });
+    const asked: string[] = [];
+    s.ctx.hostCpus = (hostId) => {
+      asked.push(hostId);
+      return 1;
+    };
+    const p = await (await deployFiles(s, { "index.ts": "v1" }, "bun", "small")).done;
+    expect(cpus(s.fake.stacks.at(-1))).toEqual([1]);
+    expect(await edit(s, p.id, { "index.ts": "v2" })).toMatchObject({ outcome: "succeeded" });
+    expect(s.fake.stacks).toHaveLength(2);
+    expect(cpus(s.fake.stacks.at(-1))).toEqual([1]);
+    expect(new Set(asked)).toEqual(new Set(["local"]));
+  });
+
+  test("a host whose CPU count is not known yet gets the operator's limit", async () => {
+    const s = setupPreviewContext();
+    s.ctx.limits = () => ({ memoryBytes: 0, cpus: 2, pids: 0, containers: 0 });
+    s.ctx.hostCpus = () => null;
+    await s.deployed("a");
+    expect(cpus(s.fake.stacks.at(-1))).toEqual([2]);
+  });
+
+  test("the daemon's answer is remembered per host until its client is dropped", () => {
+    const clients = new DockerClients();
+    expect(clients.cpus("h")).toBeNull();
+    clients.sawInfo("h", { NCPU: 1 });
+    clients.sawInfo("h", {});
+    clients.sawInfo("other", { NCPU: 0 });
+    expect([clients.cpus("h"), clients.cpus("other")]).toEqual([1, null]);
+    clients.drop("h");
+    expect(clients.cpus("h")).toBeNull();
   });
 });
 

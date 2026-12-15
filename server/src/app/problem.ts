@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { ZodError } from "zod";
+import type { Actor } from "../auth/actor.ts";
 import { AppError, badRequest, type ErrorCode } from "../errors.ts";
 import type { Logger } from "../logger.ts";
 import { JSON_BODY_BYTES, readCapped } from "../util/body.ts";
@@ -56,12 +57,16 @@ export function errorHandler(logger: Logger) {
     if (known && known.status < 500) {
       return problemResponse(c, known);
     }
+    const signedIn = (c.get("actor") as Actor | undefined) !== undefined;
     logger.error("unhandled request error", {
       requestId: c.get("requestId"),
       method: c.req.method,
       path: new URL(c.req.url).pathname,
       err: e,
     });
+    if (known?.tellCaller && signedIn) {
+      return problemResponse(c, known);
+    }
     const shown = known
       ? new AppError(known.code, known.code.replaceAll("_", " "))
       : new AppError("internal", "internal error");

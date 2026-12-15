@@ -102,6 +102,7 @@ export function createPreviewContext(core: Core, d: PreviewParts): PreviewWiring
       defaultTheme: () => settings.get(SETTINGS.artifactTheme),
     }),
     artifactCss: () => settings.get(SETTINGS.artifactCustomCss),
+    hostCpus: (hostId) => d.dockerClients.cpus(hostId),
     limits: () => ({
       memoryBytes: parseBytes(settings.get(SETTINGS.previewsMemory)) ?? 0,
       cpus: settings.get(SETTINGS.previewsCpus),

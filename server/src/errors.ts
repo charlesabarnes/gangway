@@ -32,6 +32,7 @@ export class AppError extends Error {
   readonly status: number;
   readonly detail: Record<string, unknown> | undefined;
   readonly headers: Record<string, string> | undefined;
+  tellCaller = false;
 
   constructor(
     code: ErrorCode,
@@ -68,6 +69,8 @@ export const forbidden = (m = "insufficient permission") => new AppError("forbid
 export const internal = (m: string, d?: Record<string, unknown>) => new AppError("internal", m, d);
 export const unprocessable = (m: string, d?: Record<string, unknown>) =>
   new AppError("unprocessable", m, d);
+export const unavailable = (m: string, d?: Record<string, unknown>) =>
+  Object.assign(new AppError("unavailable", m, d), { tellCaller: true });
 export const rateLimited = (retryAfterSec: number, m = "too many attempts; try again later") =>
   new AppError(
     "rate_limited",

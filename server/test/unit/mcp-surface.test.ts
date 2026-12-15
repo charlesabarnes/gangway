@@ -266,6 +266,24 @@ describe("the mcp surface", () => {
     expect(result.isError).toBeFalsy();
   });
 
+  test("a deploy with the org's own host down is a tool error that says what to do", async () => {
+    const s = surface();
+    const local = s.ctx.hosts.get("local")!;
+    s.ctx.hosts.upsert({ ...local, orgId: HOME_ORG_ID });
+    s.ctx.hosts.setState("local", "unreachable", "dial tcp 10.0.0.5:22: timeout");
+    const res = await s.modern(2, "tools/call", {
+      name: "deploy",
+      arguments: { image: "traefik/whoami:v1.10", port: 80, name: "away", visibility: "public" },
+    });
+    const result = (await s.messages(res)).find((m) => m.id === 2)!.result;
+    expect(result.isError).toBe(true);
+    const said = result.content[0].text as string;
+    expect(said).toContain("deploy refused: no reachable host");
+    expect(said).toContain("this organization's own host is unreachable");
+    expect(said).toContain("does not fall back to shared hosts");
+    expect(said).not.toContain("10.0.0.5");
+  });
+
   test("a deploy past the org's write rate is a tool error that says when to retry", async () => {
     const s = surface();
     s.ctx.writeRates = new WriteRates(() => ({ burst: 1, perMinute: 30 }), { now: () => 5 });
