@@ -51,14 +51,14 @@ import { RUNTIME_LOOKS, tint } from './looks';
                 @if (r.language !== look.name) {
                   <span class="gw-chip text-[10px] text-muted">{{ r.language }}</span>
                 }
-                @if (paid() && r.id !== 'static') {
-                  <span class="gw-tag ml-auto shrink-0" data-testid="needs-plan">Paid plan</span>
-                }
               </span>
               <span class="block text-[13px] leading-snug text-muted">{{ look.tagline }}</span>
               <span class="mt-1.5 block truncate font-mono text-[11px] text-muted">{{
                 r.image
               }}</span>
+              @if (paid() && r.id !== 'static') {
+                <span class="gw-tag mt-2 self-start" data-testid="needs-plan">Paid plan</span>
+              }
             </span>
           </button>
         </li>
