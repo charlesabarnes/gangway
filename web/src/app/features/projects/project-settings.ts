@@ -28,6 +28,7 @@ import { Btn } from '../../ui/button';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
 import { FIELD } from '../../ui/field';
 import { ToastService } from '../../ui/toast';
+import { ProjectWatermark } from './project-watermark';
 import { TRIGGER_HELP } from './projects';
 
 const FORK_HELP: Record<ForkPolicy, string> = {
@@ -46,18 +47,12 @@ const PR_CLEARANCES: { value: Clearance | ''; label: string }[] = [
   ...CLEARANCES.map((c) => ({ value: c, label: c })),
 ];
 
-const WATERMARKS: { value: 'on' | 'off' | ''; label: string }[] = [
-  { value: '', label: 'the server’s' },
-  { value: 'on', label: 'shown' },
-  { value: 'off', label: 'hidden' },
-];
-
 const savedView = (p: Project): Record<string, unknown> => ({ ...p, repository: p.fullName });
 
 @Component({
   selector: 'app-project-settings',
   host: { class: 'block' },
-  imports: [Btn, ConfirmDialog],
+  imports: [Btn, ConfirmDialog, ProjectWatermark],
   template: `
     @let d = view();
     <form (submit)="save($event)" novalidate class="flex flex-col gap-7" data-testid="settings">
@@ -263,21 +258,7 @@ const savedView = (p: Project): Record<string, unknown> => ({ ...p, repository: 
               }
             </select></label
           >
-          <label class="flex flex-col gap-1"
-            ><span class="gw-label">gangway watermark</span
-            ><select
-              [class]="field"
-              [disabled]="!canWatermark()"
-              (change)="edit('watermark', $any($event.target).value || null)"
-              data-testid="watermark"
-            >
-              @for (w of watermarks; track w.value) {
-                <option [value]="w.value" [selected]="w.value === (d.watermark ?? '')">
-                  {{ w.label }}
-                </option>
-              }
-            </select></label
-          >
+          <app-project-watermark [value]="d.watermark" (changed)="edit('watermark', $event)" />
         </div>
       </section>
       <div class="flex flex-wrap items-center gap-2.5">
@@ -341,8 +322,6 @@ export class ProjectSettings {
   protected readonly clearances = CLEARANCES;
   protected readonly prClearances = PR_CLEARANCES;
   protected readonly visibilities = VISIBILITIES;
-  protected readonly watermarks = WATERMARKS;
-  protected readonly canWatermark = computed(() => this.#auth.can('previews.watermark'));
   protected readonly canDeployBranch = computed(() => this.#auth.can('repos.domains'));
 
   protected readonly saving = signal(false);

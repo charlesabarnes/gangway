@@ -7,10 +7,13 @@ import { Bootstrap } from "../../src/auth/bootstrap.ts";
 import { META, PASSWORD, setupAccounts } from "../helpers/accounts.ts";
 import { silentLogger } from "../helpers/logger.ts";
 import { HOME_ORG_ID } from "../../src/db/repos/orgs.ts";
+import type { OrgLimits } from "@gangway/shared/orgs-api";
 
 const TOKEN = "gw_http_test_admin_token_0123456789";
 const APP = "https://app.preview.localhost:8443";
 const SIBLING = "https://evil-preview.preview.localhost:8443";
+
+const LIMITS: { now: OrgLimits } = { now: {} };
 
 function make(signInAccount?: () => string | null) {
   const s = setupAccounts();
@@ -37,6 +40,7 @@ function make(signInAccount?: () => string | null) {
         roles: s.roles,
         sessionMaxAgeSec: 2_592_000,
         signInAccount,
+        orgLimits: () => LIMITS.now,
       }),
   });
   const on = (surface: "app" | "api") => {
@@ -73,6 +77,23 @@ async function loggedIn(signInAccount?: () => string | null) {
   });
   return { ...t, cookie: t.cookieOf(res), setupRes: res };
 }
+
+describe("what the org's plan holds back", () => {
+  test("the session names it, and says nothing when the plan holds nothing back", async () => {
+    const t = await loggedIn();
+    const session = async () =>
+      (await (await t.app("/v1/auth/session", { headers: { cookie: t.cookie } })).json()) as object;
+    expect(await session()).not.toHaveProperty("heldBack");
+    LIMITS.now = { containers: false, removeWatermark: false, maxSites: 3 };
+    try {
+      expect(await session()).toMatchObject({ heldBack: ["containers", "removeWatermark"] });
+      LIMITS.now = { containers: true };
+      expect(await session()).not.toHaveProperty("heldBack");
+    } finally {
+      LIMITS.now = {};
+    }
+  });
+});
 
 describe("where the sign-in itself is managed", () => {
   async function asCy(signInAccount?: () => string | null) {

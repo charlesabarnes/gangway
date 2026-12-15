@@ -13,12 +13,12 @@ const setting = (key: string, value: unknown): SettingView => ({
   set: true,
 });
 
-async function open(permissions: Permission[], settings: SettingView[]) {
+async function open(permissions: Permission[], settings: SettingView[], heldBack: string[] = []) {
   const r = await render(WatermarkSettings, { inputs: { saving: null, settings } });
   const loading = TestBed.inject(AuthService).refresh();
   r.http
     .expectOne('/v1/auth/session')
-    .flush({ authenticated: true, setupRequired: false, permissions });
+    .flush({ authenticated: true, setupRequired: false, permissions, heldBack });
   await loading;
   await r.settle();
   return r;
@@ -37,6 +37,18 @@ describe('WatermarkSettings', () => {
     await r.settle();
     const req = r.http.expectOne({ method: 'PUT', url: '/v1/settings' });
     expect(req.request.body).toEqual({ values: { 'previews.watermark': false } });
+  });
+
+  it('on a plan that keeps the mark, points to a paid plan in place of the switch', async () => {
+    const r = await open(
+      ['settings.org_read', 'settings.org_write'],
+      [setting('previews.watermark', true), setting('previews.watermark.link', '')],
+      ['removeWatermark'],
+    );
+    expect(r.byTestId('watermark-on')).toBeNull();
+    expect(r.byTestId('watermark-link')).toBeNull();
+    expect(r.byTestId('upgrade-nudge')!.textContent).toContain('A paid plan takes it off');
+    expect(r.byTestId('upgrade-link')!.getAttribute('href')).toBe('/org');
   });
 
   it("shows the server's report link to whoever holds the server's settings", async () => {

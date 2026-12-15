@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type { LoginResponse, Permission, SessionInfo, SessionUser } from './api.types';
+import type { PlanFeature } from './session.types';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -30,6 +31,10 @@ export class AuthService {
     const i = this.#info();
     return i?.authenticated === true ? (i.accountUrl ?? null) : null;
   });
+  readonly #heldBack = computed(() => {
+    const i = this.#info();
+    return i?.authenticated === true ? (i.heldBack ?? []) : [];
+  });
   readonly passwords = computed(() => {
     const i = this.#info();
     return i?.passwords !== false;
@@ -43,6 +48,10 @@ export class AuthService {
     return new Set(i?.authenticated ? i.permissions : []);
   });
   readonly unreachable = signal(false);
+
+  planLacks(feature: PlanFeature): boolean {
+    return this.#heldBack().includes(feature);
+  }
 
   can(permission: Permission): boolean {
     return this.permissions().has(permission);

@@ -1,4 +1,6 @@
 import type { Context, Hono } from "hono";
+import { checkWatermarkAllowed } from "../../previews/watermark.ts";
+import type { PreviewContext } from "../../previews/context.ts";
 import {
   EnvPatchSchema,
   ProjectCreateSchema,
@@ -53,6 +55,7 @@ export type ProjectRouteDeps = {
   wire?: ((p: Preview) => Preview & { urls: PreviewUrl[] }) | undefined;
   apiOrigin?: (() => string) | undefined;
   domains?: DomainRegistry | undefined;
+  orgLimits?: PreviewContext["orgLimits"];
 };
 
 export function projectRoutes(api: Hono<AppEnv>, d: ProjectRouteDeps): void {
@@ -147,8 +150,8 @@ function checkPatch(
   }
   checkTemplate(d, patch.templateId);
   checkTrigger(actor, patch.prTrigger);
-  if (patch.watermark !== undefined && !can(actor, "previews.watermark")) {
-    throw forbidden('switching the gangway watermark needs "previews.watermark"');
+  if (patch.watermark !== undefined) {
+    checkWatermarkAllowed(actor, patch.watermark ?? "inherit", d);
   }
   if (patch.domain !== undefined) {
     if (!can(actor, "repos.domains")) {

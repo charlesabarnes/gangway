@@ -17,6 +17,8 @@ export const OrgLimitsSchema = z.strictObject({
   /** gangway picks every preview hostname at random: no word the deployer chose is in the address. */
   randomNames: z.boolean().optional(),
   previewDomain: z.string().min(1).max(253).optional(),
+  /** False keeps the gangway watermark on every preview of the org: nobody there switches it off. */
+  removeWatermark: z.boolean().optional(),
 });
 export type OrgLimits = z.infer<typeof OrgLimitsSchema>;
 
@@ -33,6 +35,8 @@ export const OrgLimitsChangeSchema = z.strictObject({
   planLabel: z.string().trim().min(1).max(64).nullable().optional(),
   limits: OrgLimitsSchema,
 });
+
+export type OrgLimitsChange = z.infer<typeof OrgLimitsChangeSchema>;
 
 export type Org = {
   id: string;

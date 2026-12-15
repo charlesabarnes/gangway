@@ -7,7 +7,7 @@ import {
   RedeemEmailLinkSchema,
 } from "@gangway/shared/mail-api";
 import type { User } from "@gangway/shared/domain";
-import { SwitchOrgSchema } from "@gangway/shared/orgs-api";
+import { SwitchOrgSchema, type OrgLimits } from "@gangway/shared/orgs-api";
 import type { Accounts, RequestMeta } from "../../auth/accounts.ts";
 import type { Actor } from "../../auth/actor.ts";
 import type { Bootstrap } from "../../auth/bootstrap.ts";
@@ -56,6 +56,7 @@ export type AuthRouteDeps = {
   /** False only while an identity provider is set up and password sign-in is turned off. */
   passwords?: (() => boolean) | undefined;
   signInAccount?: (() => string | null) | undefined;
+  orgLimits?: ((orgId: string) => OrgLimits | undefined) | undefined;
   signup?: Pick<Signup, "allows"> | undefined;
   /** Caps sign-in starts per source, so a flood cannot push out other people's pending state. */
   ssoStarts?: WindowLimiter | undefined;
@@ -108,6 +109,10 @@ function wireUser(d: AuthRouteDeps, u: User) {
   return { id: u.id, email: u.email, role: { id: u.roleId, name: role?.name ?? u.roleId } };
 }
 
+const HELD = ["containers", "removeWatermark"] as const;
+
+const heldBack = (limits: OrgLimits | undefined) => HELD.filter((k) => limits?.[k] === false);
+
 function describe(d: AuthRouteDeps, actor: Actor) {
   const permissions = [...actor.permissions].sort(compareCodeUnits);
   if (actor.kind === "token") {
@@ -124,11 +129,13 @@ function describe(d: AuthRouteDeps, actor: Actor) {
   }
   const user = d.accounts.getUser(actor.userId);
   const accountUrl = user && d.accounts.isSsoOnly(user.id) ? d.signInAccount?.() : null;
+  const held = heldBack(d.orgLimits?.(actor.orgId));
   return {
     authenticated: true,
     setupRequired: false,
     ...(user ? { user: wireUser(d, user) } : {}),
     ...(accountUrl ? { accountUrl } : {}),
+    ...(held.length > 0 ? { heldBack: held } : {}),
     passwords: passwordsOn(d),
     permissions,
   };

@@ -1,5 +1,6 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import type { Runtime, RuntimeId } from '../../core/api.types';
+import { AuthService } from '../../core/auth.service';
 import { BrandIcon } from '../../ui/brand-icon';
 import { RUNTIME_LOOKS, tint } from './looks';
 
@@ -50,6 +51,9 @@ import { RUNTIME_LOOKS, tint } from './looks';
                 @if (r.language !== look.name) {
                   <span class="gw-chip text-[10px] text-muted">{{ r.language }}</span>
                 }
+                @if (paid() && r.id !== 'static') {
+                  <span class="gw-tag ml-auto shrink-0" data-testid="needs-plan">Paid plan</span>
+                }
               </span>
               <span class="block text-[13px] leading-snug text-muted">{{ look.tagline }}</span>
               <span class="mt-1.5 block truncate font-mono text-[11px] text-muted">{{
@@ -76,6 +80,8 @@ export class RuntimeStarters {
   readonly error = input.required<string | null>();
   readonly start = output<Runtime>();
 
+  readonly #auth = inject(AuthService);
+  protected readonly paid = computed(() => this.#auth.planLacks('containers'));
   protected readonly looks = RUNTIME_LOOKS;
   protected readonly tint = tint;
 }

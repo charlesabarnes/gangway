@@ -70,12 +70,15 @@ const RUNTIMES: RuntimeList = {
   ],
 };
 
-async function open(permissions: Permission[] = ['previews.read', 'previews.deploy']) {
+async function open(
+  permissions: Permission[] = ['previews.read', 'previews.deploy'],
+  heldBack: string[] = [],
+) {
   const r = await render(NewPreview, { routes: [{ path: '**', component: Blank }] });
   const loading = TestBed.inject(AuthService).refresh();
   r.http
     .expectOne('/v1/auth/session')
-    .flush({ authenticated: true, setupRequired: false, permissions });
+    .flush({ authenticated: true, setupRequired: false, permissions, heldBack });
   await loading;
   await r.settle();
   if (permissions.includes('previews.deploy')) {
@@ -109,6 +112,20 @@ describe('NewPreview', () => {
     const r = await open(['previews.read']);
     expect(r.byTestId('no-permission')).not.toBeNull();
     r.http.verify();
+  });
+
+  it('marks the runtimes a plan without containers cannot run, and no others', async () => {
+    const free = await open(undefined, ['containers']);
+    const marked = (r: typeof free, id: string) =>
+      r.byTestId(`starter-${id}`)!.querySelector('[data-testid="needs-plan"]') !== null;
+    expect(marked(free, 'static')).toBe(false);
+    expect(marked(free, 'bun')).toBe(true);
+    expect(marked(free, 'node')).toBe(true);
+  });
+
+  it('marks no runtime for an org whose plan runs containers', async () => {
+    const r = await open();
+    expect(r.allByTestId('needs-plan')).toHaveLength(0);
   });
 
   it('a runtime card posts its starter as a gzipped tar and opens the new preview', async () => {

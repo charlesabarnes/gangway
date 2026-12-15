@@ -307,7 +307,7 @@ export async function deploy(ctx: PreviewContext, input: DeployInput): Promise<D
   if (input.source.kind !== "tarball") {
     checkContainerAllowed(input.actor, `deploying from ${input.source.kind}`, true);
   }
-  checkWatermarkAllowed(input.actor, input.watermark);
+  checkWatermarkAllowed(input.actor, input.watermark, ctx);
   admitWrite(ctx, input.actor);
   const id = ulid(ctx.now());
   const policy = ctx.policy.resolve({

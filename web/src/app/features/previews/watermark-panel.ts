@@ -4,6 +4,7 @@ import { AuthService } from '../../core/auth.service';
 import type { ProblemError } from '../../core/problem';
 import { FIELD } from '../../ui/field';
 import { ToastService } from '../../ui/toast';
+import { UpgradeNudge } from '../../ui/upgrade-nudge';
 import { PreviewsStore } from './previews.store';
 
 const LABELS: Record<WatermarkChoice, string> = {
@@ -15,6 +16,7 @@ const LABELS: Record<WatermarkChoice, string> = {
 /** Whether gangway's mark sits in the bottom-right corner of this preview's pages. */
 @Component({
   selector: 'app-watermark-panel',
+  imports: [UpgradeNudge],
   host: { class: 'flex flex-col gap-2.5' },
   template: `
     <h2 class="gw-label">Watermark</h2>
@@ -26,19 +28,26 @@ const LABELS: Record<WatermarkChoice, string> = {
         gangway adds its mark to the bottom-right corner of every page. A change shows on the next
         page load, with no rebuild.
       </p>
-      <label class="gw-label min-w-56"
-        >gangway watermark
-        <select
-          [class]="field"
-          [disabled]="!canChange() || saving()"
-          (change)="save($any($event.target).value)"
-          data-testid="watermark"
+      @if (kept()) {
+        <app-upgrade-nudge
+          class="min-w-72 flex-1"
+          what="It stays on every preview on this plan. A paid plan takes it off."
+        />
+      } @else {
+        <label class="gw-label min-w-56"
+          >gangway watermark
+          <select
+            [class]="field"
+            [disabled]="!canChange() || saving()"
+            (change)="save($any($event.target).value)"
+            data-testid="watermark"
+          >
+            @for (c of choices; track c) {
+              <option [value]="c" [selected]="c === preview().watermark">{{ labels[c] }}</option>
+            }
+          </select></label
         >
-          @for (c of choices; track c) {
-            <option [value]="c" [selected]="c === preview().watermark">{{ labels[c] }}</option>
-          }
-        </select></label
-      >
+      }
     </div>
   `,
 })
@@ -53,6 +62,7 @@ export class WatermarkPanel {
   protected readonly labels = LABELS;
   protected readonly choices: WatermarkChoice[] = ['inherit', 'on', 'off'];
   protected readonly saving = signal(false);
+  protected readonly kept = computed(() => this.#auth.planLacks('removeWatermark'));
   protected readonly canChange = computed(
     () =>
       this.#auth.can('previews.watermark') &&
