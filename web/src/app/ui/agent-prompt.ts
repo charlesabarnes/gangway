@@ -1,20 +1,26 @@
 import { Component, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Btn } from './button';
 import { ClipboardService } from './clipboard';
 import { ToastService } from './toast';
 
 /** A prompt to hand to the person's own agent, which does the work through gangway. */
 @Component({
   selector: 'app-agent-prompt',
-  imports: [RouterLink],
+  imports: [Btn, RouterLink],
   host: { class: 'block' },
   template: `
-    <div class="flex flex-col gap-2 border border-rule bg-surface p-4" data-testid="agent-prompt">
+    <div
+      class="flex flex-col gap-2 border border-l-[6px] border-ink border-l-flag bg-surface px-5 py-4"
+      data-testid="agent-prompt"
+    >
       <div class="flex items-center gap-3">
-        <span class="gw-label">Ask your agent</span>
+        <span class="gw-label text-ink">Ask your agent</span>
         <button
+          appBtn
           type="button"
-          class="gw-action ml-auto"
+          size="sm"
+          class="ml-auto"
           (click)="copy()"
           data-testid="agent-prompt-copy"
         >
