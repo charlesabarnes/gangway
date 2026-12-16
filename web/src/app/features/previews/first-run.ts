@@ -41,7 +41,7 @@ import { Btn } from '../../ui/button';
           }
         </div>
       }
-      @if (canConnect()) {
+      @if (canConnect() && canDeploy()) {
         <app-agent-prompt
           class="max-w-xl"
           prompt="Make a one-page site on gangway about [what you want]. Deploy it and give me the link."
