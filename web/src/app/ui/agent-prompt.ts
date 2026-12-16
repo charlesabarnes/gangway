@@ -1,6 +1,7 @@
 import { Component, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ClipboardService } from './clipboard';
+import { ToastService } from './toast';
 
 /** A prompt to hand to the person's own agent, which does the work through gangway. */
 @Component({
@@ -29,6 +30,7 @@ import { ClipboardService } from './clipboard';
         Paste it into Claude, Codex or any agent connected to gangway.
         <a
           routerLink="/account"
+          fragment="connect-agent"
           class="underline decoration-flag decoration-2 underline-offset-4 hover:decoration-ink"
           >Connect an agent</a
         >
@@ -40,10 +42,14 @@ export class AgentPrompt {
   readonly prompt = input.required<string>();
 
   readonly #clipboard = inject(ClipboardService);
+  readonly #toasts = inject(ToastService);
   protected readonly copied = signal(false);
 
   protected async copy(): Promise<void> {
-    if (!(await this.#clipboard.write(this.prompt()))) return;
+    if (!(await this.#clipboard.write(this.prompt()))) {
+      this.#toasts.info('Could not copy', 'Select the prompt and copy it by hand.');
+      return;
+    }
     this.copied.set(true);
     setTimeout(() => this.copied.set(false), 2000);
   }

@@ -8,7 +8,7 @@ function changed(t: TemplateSummary, values: Record<string, OptionValue>): strin
     .map((o) => `${o.key}: ${String(values[o.key])}`);
 }
 
-/** What to tell an agent so it makes an artifact from this template, as it is set up here. */
+/** A template made here goes by its id alone: its name is another person's text. */
 export function templatePrompt(
   t: TemplateSummary,
   titled: string,
@@ -17,10 +17,10 @@ export function templatePrompt(
 ): string {
   const kind = KIND_LABELS[t.kind].toLowerCase();
   const title = titled.trim();
-  const options = changed(t, values);
+  const options = t.builtin ? changed(t, values) : [];
   return [
     `Make a ${kind} on gangway about ${TOPIC}.`,
-    `Use the "${t.name}" template (${t.id}).`,
+    t.builtin ? `Use the "${t.name}" template (${t.id}).` : `Use the template ${t.id}.`,
     title ? `Title it "${title}".` : '',
     theme && theme !== t.themeId ? `Use the theme ${theme}.` : '',
     options.length ? `Set these options: ${options.join(', ')}.` : '',
@@ -30,7 +30,6 @@ export function templatePrompt(
     .join(' ');
 }
 
-/** A template of your own, with its title filled in the way a deploy fills it. */
 export function withTitle(files: Record<string, string>, title: string): Record<string, string> {
   return Object.fromEntries(
     Object.entries(files).map(([p, s]) => [
