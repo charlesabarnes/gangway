@@ -5,6 +5,7 @@ import type { ArtifactKind } from '../../core/artifact.types';
 import { KIND_LABELS, type OptionValue, type TemplateSummary } from '../../core/artifacts.types';
 import { AuthService } from '../../core/auth.service';
 import type { ProblemError } from '../../core/problem';
+import { AgentPrompt } from '../../ui/agent-prompt';
 import { Btn } from '../../ui/button';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
 import { FIELD } from '../../ui/field';
@@ -14,6 +15,7 @@ import { ArtifactFrame } from './artifact-frame';
 import { ArtifactsService } from './artifacts.service';
 import { THUMB } from './template-library';
 import { TemplateOptions } from './template-options';
+import { templatePrompt, withTitle } from './template-prompt';
 import { themeCss } from './theme-css';
 
 type Files = Record<string, string>;
@@ -21,7 +23,15 @@ type Files = Record<string, string>;
 /** One template: drawn large, its options or its files, and what you can do with it. */
 @Component({
   selector: 'app-template-detail',
-  imports: [ArtifactFrame, Btn, CodeEditor, ConfirmDialog, RouterLink, TemplateOptions],
+  imports: [
+    AgentPrompt,
+    ArtifactFrame,
+    Btn,
+    CodeEditor,
+    ConfirmDialog,
+    RouterLink,
+    TemplateOptions,
+  ],
   template: `
     <section class="gw-page !max-w-[1400px]">
       <a class="gw-back" routerLink="/artifacts" [queryParams]="{ tab: 'templates' }"
@@ -131,6 +141,7 @@ type Files = Record<string, string>;
               [values]="options()"
               (changed)="setOpt($event.key, $event.value)"
             />
+            <app-agent-prompt [prompt]="prompt()" />
             @if (!t.builtin && canManage()) {
               <div class="flex flex-col gap-2 border-t border-dotted border-rule pt-5">
                 <label class="gw-label flex flex-col gap-1"
@@ -285,18 +296,16 @@ export class TemplateDetail {
     const t = this.#svc.theme(this.themeId() ?? this.summary()?.themeId ?? null);
     return t ? themeCss(t) : '';
   });
+  protected readonly prompt = computed(() => {
+    const t = this.summary();
+    return t ? templatePrompt(t, this.title(), this.themeId(), this.options()) : '';
+  });
   /** A built-in is drawn by the server with the options; your own straight from the editor. */
   protected readonly preview = computed<Files | null>(() => {
     const t = this.summary();
     if (!t) return null;
     if (t.builtin) return this.rendered();
-    const title = this.title() || t.name;
-    return Object.fromEntries(
-      Object.entries(this.draft()).map(([p, s]) => [
-        p,
-        s.replaceAll('{{title}}', title).replaceAll('{{subtitle}}', ''),
-      ]),
-    );
+    return withTitle(this.draft(), this.title() || t.name);
   });
 
   constructor() {
