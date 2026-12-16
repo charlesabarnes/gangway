@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import type { ArtifactKind } from '../../core/artifact.types';
 import { KIND_LABELS, type ArtifactItem } from '../../core/artifacts.types';
 import type { ProblemError } from '../../core/problem';
+import { AgentPrompt } from '../../ui/agent-prompt';
 import { EmptyState } from '../../ui/empty-state';
 import { FIELD } from '../../ui/field';
 import { RelativeTimePipe } from '../../ui/relative-time.pipe';
@@ -34,7 +35,15 @@ export function sortArtifacts(items: readonly ArtifactItem[], by: GallerySort): 
 /** The artifacts deployed here, each with a live thumbnail when it is open to view. */
 @Component({
   selector: 'app-artifact-gallery',
-  imports: [EmptyState, GalleryThumb, RelativeTimePipe, RouterLink, Skeleton, StateBadge],
+  imports: [
+    AgentPrompt,
+    EmptyState,
+    GalleryThumb,
+    RelativeTimePipe,
+    RouterLink,
+    Skeleton,
+    StateBadge,
+  ],
   template: `
     <div class="flex flex-col gap-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -78,6 +87,10 @@ export function sortArtifacts(items: readonly ArtifactItem[], by: GallerySort): 
           Start one from a template with New artifact, or ask your agent: whatever it deploys
           appears here.
         </app-empty-state>
+        <app-agent-prompt
+          class="mx-auto w-full max-w-xl"
+          prompt="Make a report on gangway about [what it should say]. Deploy it and give me the link."
+        />
       }
       <div class="gw-enter grid gap-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="gallery">
         @for (a of shown(); track a.preview.id) {

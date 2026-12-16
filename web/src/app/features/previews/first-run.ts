@@ -1,11 +1,12 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
+import { AgentPrompt } from '../../ui/agent-prompt';
 import { Btn } from '../../ui/button';
 
 @Component({
   selector: 'app-first-run',
-  imports: [Btn, RouterLink],
+  imports: [AgentPrompt, Btn, RouterLink],
   host: { class: 'block' },
   template: `
     <div class="gw-neatline flex flex-col gap-6 px-6 py-10" data-testid="first-run">
@@ -39,6 +40,12 @@ import { Btn } from '../../ui/button';
             </div>
           }
         </div>
+      }
+      @if (canConnect()) {
+        <app-agent-prompt
+          class="max-w-xl"
+          prompt="Make a one-page site on gangway about [what you want]. Deploy it and give me the link."
+        />
       }
       <details class="text-sm" data-testid="api-hint">
         <summary class="gw-action inline-block">Use the API instead</summary>
