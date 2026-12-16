@@ -15,6 +15,7 @@ import type {
 } from '../../core/api.types';
 import { AuthService } from '../../core/auth.service';
 import { localProblem, toProblem, type ProblemError } from '../../core/problem';
+import { AgentPrompt } from '../../ui/agent-prompt';
 import { ErrorAlert } from '../../ui/error-alert';
 import { AddonPicker } from './addon-picker';
 import {
@@ -43,6 +44,7 @@ import { problemNotes } from './upload';
   selector: 'app-new-preview',
   imports: [
     AddonPicker,
+    AgentPrompt,
     DeployOptionsForm,
     DropPrompt,
     ErrorAlert,
@@ -95,6 +97,13 @@ import { problemNotes } from './upload';
             <app-drop-prompt (picked)="picked($event)" />
           }
         </div>
+
+        @if (!upload()) {
+          <app-agent-prompt
+            class="max-w-xl"
+            prompt="Deploy what is in this folder to gangway and give me the link."
+          />
+        }
 
         @if (addons().length > 0) {
           <app-addon-picker
