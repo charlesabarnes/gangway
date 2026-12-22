@@ -53,7 +53,7 @@
     "@peculiar/x509": "^2.2.0",
     "acme-client": "^5.4.0",
     "dockerode": "^5.0.1",
-    "hono": "^4.13.23",
+    "hono": "^5.0.0",
     "nodemailer": "^10.6.2",
     "reflect-metadata": "^0.2.2",
     "tar-stream": "^3.3.0",
